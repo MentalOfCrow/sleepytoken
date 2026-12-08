@@ -185,3 +185,68 @@ const BUILTINS: &[Builtin] = &[
         usage: UsageKind::None,
     },
 ];
+
+pub fn all(cfg: &Config) -> Vec<Agent> {
+    let mut out: Vec<Agent> = BUILTINS
+        .iter()
+        .map(|b| Agent {
+            name: b.name.into(),
+            command: b.command.iter().map(|s| s.to_string()).collect(),
+            limit_patterns: b.limits.iter().map(|s| s.to_string()).collect(),
+            sessions: b
+                .sessions
+                .iter()
+                .map(|(dir, exts, contains)| SessionDir {
+                    dir: dir.to_string(),
+                    exts: exts.iter().map(|s| s.to_string()).collect(),
+                    contains: contains.map(str::to_string),
+                })
+                .collect(),
+            usage: b.usage,
+            path: None,
+        })
+        .collect();
+    for (name, over) in &cfg.agents {
+        match out.iter_mut().find(|a| &a.name == name) {
+            Some(agent) => apply(agent, over),
+            None => {
+                let mut agent = Agent {
+                    name: name.clone(),
+                    command: Vec::new(),
+                    limit_patterns: Vec::new(),
+                    sessions: Vec::new(),
+                    usage: UsageKind::None,
+                    path: None,
+                };
+                apply(&mut agent, over);
+                if !agent.command.is_empty() {
+                    out.push(agent);
+                }
+            }
+        }
+    }
+    out.retain(|a| cfg.agents.get(&a.name).and_then(|o| o.enabled) != Some(false));
+    for agent in &mut out {
+        agent.path = agent.command.first().and_then(|bin| util::which(bin));
+    }
+    out
+}
+
+fn apply(agent: &mut Agent, over: &AgentOverride) {
+    if let Some(cmd) = &over.command {
+        agent.command = cmd.clone();
+    }
+    if let Some(p) = &over.limit_patterns {
+        agent.limit_patterns.extend(p.iter().cloned());
+    }
+    if let Some(dirs) = &over.sessions {
+        agent.sessions = dirs
+            .iter()
+            .map(|d| SessionDir {
+                dir: d.clone(),
+                exts: vec!["jsonl".into(), "json".into(), "zst".into()],
+                contains: None,
+            })
+            .collect();
+    }
+}
