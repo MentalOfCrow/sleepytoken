@@ -250,3 +250,49 @@ fn apply(agent: &mut Agent, over: &AgentOverride) {
             .collect();
     }
 }
+
+impl Agent {
+    pub fn argv(&self, prompt: &str) -> Vec<String> {
+        let mut out: Vec<String> = self
+            .command
+            .iter()
+            .map(|part| part.replace("{prompt}", prompt))
+            .collect();
+        if !self.command.iter().any(|p| p.contains("{prompt}")) {
+            out.push(prompt.to_string());
+        }
+        if let Some(path) = &self.path
+            && let Some(first) = out.first_mut()
+        {
+            *first = path.display().to_string();
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn builtins_and_overrides() {
+        let cfg: Config = toml::from_str(
+            r#"
+[agents.gemini]
+enabled = false
+[agents.codex]
+command = ["codex", "exec", "{prompt}"]
+[agents.local]
+command = ["/bin/echo"]
+"#,
+        )
+        .unwrap();
+        let agents = all(&cfg);
+        assert!(agents.iter().all(|a| a.name != "gemini"));
+        let codex = agents.iter().find(|a| a.name == "codex").unwrap();
+        assert_eq!(codex.command, ["codex", "exec", "{prompt}"]);
+        let local = agents.iter().find(|a| a.name == "local").unwrap();
+        assert_eq!(local.argv("hi").last().unwrap(), "hi");
+        assert!(agents.iter().any(|a| a.name == "grok"));
+    }
+}
