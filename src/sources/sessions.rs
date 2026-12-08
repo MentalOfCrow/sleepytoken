@@ -243,3 +243,31 @@ fn text_of(map: &serde_json::Map<String, Value>) -> String {
     }
     String::new()
 }
+
+const RELAYED: &str = "The user sent a new message while you were working:";
+const RELAYED_END: &str = "This is how Claude Code surfaces messages";
+
+pub fn clean_text(text: &str) -> String {
+    let mut stripped = strip_tagged_blocks(text);
+    if let Some(i) = stripped.find(RELAYED) {
+        stripped = stripped[i + RELAYED.len()..].to_string();
+        if let Some(end) = stripped.find(RELAYED_END) {
+            stripped.truncate(end);
+        }
+    }
+    let trimmed = stripped.trim();
+    let noise = [
+        "[Request interrupted",
+        "[SCHEDULED TASK",
+        "Caveat: The messages below",
+        "This session is being continued",
+        "Base directory for this skill",
+        "The summarized conversation",
+        "Your response above was cut off",
+        "Tool loaded",
+    ];
+    if trimmed.chars().count() < 16 || noise.iter().any(|n| trimmed.starts_with(n)) {
+        return String::new();
+    }
+    trimmed.chars().take(3000).collect()
+}
