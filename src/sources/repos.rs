@@ -149,3 +149,35 @@ pub fn todos(repos: &[PathBuf], days: u32) -> Vec<Item> {
     }
     items
 }
+
+pub fn aider(repos: &[PathBuf], days: u32) -> (Vec<Item>, usize) {
+    let mut items = Vec::new();
+    let mut found = 0;
+    for repo in repos {
+        let path = repo.join(".aider.chat.history.md");
+        if !path.is_file() || !util::modified_within(&path, days) {
+            continue;
+        }
+        found += 1;
+        let body = util::read_tail(&path, 512 * 1024);
+        let when = util::mtime(&path).unwrap_or_else(Local::now);
+        for line in body.lines() {
+            let Some(text) = line.strip_prefix("#### ") else {
+                continue;
+            };
+            let weight = ideas::marker_weight(text);
+            if weight >= 1.5 {
+                items.push(Item {
+                    source: "aider session".into(),
+                    location: util::tilde(&path),
+                    text: util::cut(text, 500),
+                    when,
+                    repo: Some(repo.clone()),
+                    weight,
+                    ended_with: None,
+                });
+            }
+        }
+    }
+    (items, found)
+}
