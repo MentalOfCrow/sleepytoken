@@ -127,3 +127,56 @@ fn write_private(path: &PathBuf, text: &str) -> Option<()> {
     }
     Some(())
 }
+
+pub fn notion() -> Option<Vec<Item>> {
+    let token = std::env::var("NOTION_TOKEN").ok()?;
+    let value = curl_json(
+        "https://api.notion.com/v1/search",
+        &[
+            format!("Authorization: Bearer {token}"),
+            "Notion-Version: 2022-06-28".into(),
+        ],
+        Some(&json!({
+            "filter": {"property": "object", "value": "page"},
+            "sort": {"direction": "descending", "timestamp": "last_edited_time"},
+            "page_size": 50
+        })),
+    )?;
+    let mut items = Vec::new();
+    for page in value.get("results")?.as_array()? {
+        let title = page
+            .get("properties")
+            .and_then(Value::as_object)
+            .and_then(|props| {
+                props
+                    .values()
+                    .find(|p| p.get("type").and_then(Value::as_str) == Some("title"))
+            })
+            .and_then(|p| p.get("title"))
+            .and_then(Value::as_array)
+            .map(|parts| {
+                parts
+                    .iter()
+                    .filter_map(|t| t.get("plain_text").and_then(Value::as_str))
+                    .collect::<String>()
+            })
+            .unwrap_or_default();
+        if title.len() < 6 {
+            continue;
+        }
+        items.push(Item {
+            source: "Notion page".into(),
+            location: page
+                .get("url")
+                .and_then(Value::as_str)
+                .unwrap_or("notion")
+                .into(),
+            text: title,
+            when: parse_time(page.get("last_edited_time")),
+            repo: None,
+            weight: 1.0,
+            ended_with: None,
+        });
+    }
+    Some(items)
+}
