@@ -193,3 +193,30 @@ fn a_night_hands_work_over_when_an_agent_hits_its_limit() {
         .unwrap();
     assert!(String::from_utf8_lossy(&replay.stdout).contains("hit its limit"));
 }
+
+#[test]
+fn dry_run_starts_no_agent() {
+    let (_tmp, root, config) = setup();
+    let out_dir = root.join("nights");
+    let out = sleepytoken(&root, &config)
+        .args([
+            "run",
+            "--dry-run",
+            "--for",
+            "1h",
+            "--agents",
+            "sleepy",
+            "--out",
+        ])
+        .arg(&out_dir)
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "{stdout}");
+    assert!(stdout.contains("dry run"), "{stdout}");
+    assert!(!root.join("notes/GRILL.md").exists());
+    assert_eq!(
+        std::fs::read_dir(&out_dir).map(|d| d.count()).unwrap_or(0),
+        0
+    );
+}
