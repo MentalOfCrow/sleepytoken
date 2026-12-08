@@ -142,3 +142,93 @@ fn month_number(name: &str) -> Option<u32> {
         .position(|m| key.starts_with(m))
         .map(|i| i as u32 + 1)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn at(h: u32, m: u32) -> DateTime<Local> {
+        Local.with_ymd_and_hms(2026, 12, 8, h, m, 0).unwrap()
+    }
+
+    #[test]
+    fn detects_limits_only_near_the_end_or_on_failure() {
+        let m = Matcher::new(&[]);
+        assert!(m.hit("Claude AI usage limit reached|1796000000", false, 40));
+        assert!(m.hit(
+            "You've hit your limit · resets 3am (Europe/Istanbul)",
+            false,
+            60
+        ));
+        assert!(m.hit("Error: 429 Too Many Requests", false, 30));
+        assert!(m.hit("You've hit your monthly spend limit · your Fable limit resets Nov 25 at 9am (Europe/Istanbul). Switch to another model to continue.", false, 120));
+        assert!(!m.hit("all done", false, 8));
+        let long = format!(
+            "{}\nadded a rate limiter, fixed usage limit docs",
+            "x".repeat(5000)
+        );
+        assert!(!m.hit(&long, true, long.len() as u64));
+    }
+
+    #[test]
+    fn custom_patterns() {
+        let m = Matcher::new(&["out of juice".to_string()]);
+        assert!(m.hit("agent: out of juice", false, 20));
+    }
+
+    #[test]
+    fn epoch_reset() {
+        let t = parse_reset("Claude AI usage limit reached|1796000000", at(1, 0)).unwrap();
+        assert_eq!(t.timestamp(), 1_796_000_000);
+        let t = parse_reset(r#"{"resets_at":1794583192}"#, at(1, 0)).unwrap();
+        assert_eq!(t.timestamp(), 1_794_583_192);
+    }
+
+    #[test]
+    fn relative_reset() {
+        let now = at(1, 0);
+        let t = parse_reset("Try again in 2 hours 30 minutes.", now).unwrap();
+        assert_eq!(t, now + Duration::minutes(150));
+        let t = parse_reset("quota exceeded, retry in 45s", now).unwrap();
+        assert_eq!(t, now + Duration::seconds(45));
+    }
+
+    #[test]
+    fn clock_reset_rolls_to_tomorrow() {
+        let t = parse_reset(
+            "You've hit your limit · resets 3am (Europe/Istanbul)",
+            at(1, 0),
+        )
+        .unwrap();
+        assert_eq!(t, at(3, 0));
+        let t = parse_reset("5-hour limit reached ∙ resets 12:30am", at(23, 0)).unwrap();
+        assert_eq!(t, at(0, 30) + Duration::days(1));
+        let t = parse_reset("try again at 3:05 PM", at(1, 0)).unwrap();
+        assert_eq!(t, at(15, 5));
+    }
+
+    #[test]
+    fn dated_reset() {
+        let t = parse_reset("weekly limit reached, resets Dec 11 at 9am", at(1, 0)).unwrap();
+        assert_eq!(t, Local.with_ymd_and_hms(2026, 12, 11, 9, 0, 0).unwrap());
+    }
+
+    #[test]
+    fn claude_spend_limit_text() {
+        let text = "You've hit your monthly spend limit · your Fable limit resets Nov 25 at 9am (Europe/Istanbul). Switch to another model to continue.";
+        let t = parse_reset(
+            text,
+            Local.with_ymd_and_hms(2026, 11, 21, 18, 2, 0).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(t, Local.with_ymd_and_hms(2026, 11, 25, 9, 0, 0).unwrap());
+    }
+
+    #[test]
+    fn bare_numbers_are_not_times() {
+        assert_eq!(
+            parse_reset("limit reached until 3 files are done", at(1, 0)),
+            None
+        );
+    }
+}
