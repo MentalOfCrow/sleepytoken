@@ -109,3 +109,45 @@ fn find_key<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
         _ => None,
     }
 }
+
+fn claude(agent: &Agent) -> Usage {
+    let matcher = limits::Matcher::new(&agent.limit_patterns);
+    let now = Local::now();
+    let mut usage = Usage::default();
+    for file in newest_files(agent, 6, 7) {
+        let tail = util::read_tail(&file, 256 * 1024);
+        for line in tail.lines().rev().take(400) {
+            if !line.contains("\"isApiErrorMessage\":true") && !line.contains("\"error\"") {
+                continue;
+            }
+            let text = message_text(line);
+            if text.len() > 400 || !matcher.hit(&text, false, text.len() as u64) {
+                continue;
+            }
+            if let Some(reset) = limits::parse_reset(&text, now)
+                && reset > now
+            {
+                usage.blocked_until = Some(reset.max(usage.blocked_until.unwrap_or(reset)));
+                usage.note = Some(util::cut(&text, 80));
+            }
+            break;
+        }
+    }
+    usage
+}
+
+fn message_text(line: &str) -> String {
+    let Ok(value) = serde_json::from_str::<Value>(line) else {
+        return String::new();
+    };
+    let content = value.pointer("/message/content");
+    match content {
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Array(items)) => items
+            .iter()
+            .filter_map(|i| i.get("text").and_then(Value::as_str))
+            .collect::<Vec<_>>()
+            .join(" "),
+        _ => String::new(),
+    }
+}
