@@ -299,3 +299,38 @@ pub fn prepare(task: &mut Task, date: &str) -> anyhow::Result<()> {
     }
     Ok(())
 }
+
+fn git(dir: &Path, args: &[&str]) -> Option<util::Output> {
+    util::run_capture(
+        Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args([
+                "-c",
+                "user.name=sleepytoken",
+                "-c",
+                "user.email=sleepytoken@localhost",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args),
+        Duration::from_secs(60),
+    )
+}
+
+pub fn checkpoint(dir: &Path, message: &str) -> Option<String> {
+    if !dir.join(".git").exists() {
+        return None;
+    }
+    git(dir, &["add", "-A"])?;
+    let stat = git(dir, &["diff", "--cached", "--shortstat"])?
+        .stdout
+        .trim()
+        .to_string();
+    if stat.is_empty() {
+        return None;
+    }
+    git(dir, &["commit", "-q", "--no-verify", "-m", message])
+        .filter(|o| o.ok)
+        .map(|_| stat)
+}
