@@ -46,3 +46,66 @@ fn newest_files(agent: &Agent, count: usize, days: u32) -> Vec<PathBuf> {
     files.sort_by_key(|f| std::cmp::Reverse(f.0));
     files.into_iter().take(count).map(|(_, p)| p).collect()
 }
+
+fn codex(agent: &Agent) -> Usage {
+    for file in newest_files(agent, 5, 14) {
+        if let Some(usage) = codex_file(&file) {
+            return usage;
+        }
+    }
+    Usage::default()
+}
+
+pub fn codex_file(path: &Path) -> Option<Usage> {
+    let text = util::read_text(path, 200 * 1024 * 1024)?;
+    let line = text.lines().rev().find(|l| l.contains("\"rate_limits\""))?;
+    let value: Value = serde_json::from_str(line).ok()?;
+    let limits = find_key(&value, "rate_limits")?;
+    let window = |key: &str| -> Option<(f64, Option<DateTime<Local>>)> {
+        let w = limits.get(key)?;
+        let used = w.get("used_percent")?.as_f64()?;
+        let reset = w
+            .get("resets_at")
+            .and_then(Value::as_i64)
+            .and_then(|s| Local.timestamp_opt(s, 0).single());
+        Some((used, reset))
+    };
+    let now = Local::now();
+    let mut usage = Usage::default();
+    if let Some((used, reset)) = window("primary") {
+        let expired = reset.is_some_and(|r| r <= now);
+        usage.left_percent = Some(if expired { 100.0 } else { 100.0 - used });
+        usage.resets_at = reset.filter(|r| *r > now);
+        if !expired && used >= 100.0 {
+            usage.blocked_until = reset;
+        }
+    }
+    if let Some((used, reset)) = window("secondary") {
+        let expired = reset.is_some_and(|r| r <= now);
+        usage.weekly_left_percent = Some(if expired { 100.0 } else { 100.0 - used });
+        if !expired && used >= 100.0 {
+            usage.blocked_until = reset.max(usage.blocked_until);
+        }
+    }
+    let reached = limits
+        .get("rate_limit_reached_type")
+        .is_some_and(|v| !v.is_null());
+    if reached && usage.blocked_until.is_none() {
+        usage.blocked_until = usage.resets_at;
+    }
+    usage.note = Some(format!("from {}", util::tilde(path)));
+    Some(usage)
+}
+
+fn find_key<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
+    match value {
+        Value::Object(map) => {
+            if let Some(v) = map.get(key) {
+                return Some(v);
+            }
+            map.values().find_map(|v| find_key(v, key))
+        }
+        Value::Array(items) => items.iter().find_map(|v| find_key(v, key)),
+        _ => None,
+    }
+}
