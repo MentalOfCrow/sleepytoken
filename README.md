@@ -138,6 +138,10 @@ its notes, and the agent comes back when its window resets, if that is before yo
 | GitHub | open issues assigned to you or opened by you (`gh`) |
 | Notion, Linear, Jira | recent pages and your open issues, when `NOTION_TOKEN`, `LINEAR_API_KEY` or `JIRA_URL` + `JIRA_EMAIL` + `JIRA_API_TOKEN` are set |
 
+By default, Markdown discovery also checks Obsidian's local vault registry for vaults outside the
+usual notes folders. Set `sources.markdown` to a list of folders to choose the Markdown roots
+yourself.
+
 Mining happens on your machine. Before ideas go to the picking agent, keys, tokens, passwords and
 email addresses are replaced with `[redacted]`, and only short snippets are sent. An idea that came up
 in several places, or recently, ranks higher; `sleepytoken ideas` shows the list.
