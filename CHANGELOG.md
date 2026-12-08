@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4 (2026-12-08)
+
+- README: tasks you give it don't have to be code. Posts, docs or a demo video end up as files, and nothing is ever posted for you.
+
 ## 1.0.3 (2026-12-08)
 
 - README: a Sponsors section with CodeRabbit, Atak Domain and individual sponsors.

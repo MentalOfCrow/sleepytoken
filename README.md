@@ -56,7 +56,7 @@ each result is.
 A night looks like this (example):
 
 ```text
-☾ sleepytoken v1.0.3
+☾ sleepytoken v1.0.4
 until Wed 07:30 · results in ~/sleepytoken/2026-12-08
   claude   ············ no usage report · runs until claude says stop
   codex    ███████░░░░░  56% left · resets 01:40 · week 93% left
@@ -90,8 +90,11 @@ Something specific in mind? Give it as the first prompt, and it still never asks
 
 ```sh
 sleepytoken run "research how every coding agent reports its usage limits" --until 08:00
+sleepytoken run "X and Reddit launch posts plus a 30s demo video for ~/code/my-app" --until 07:30
 sleepytoken pin "a menu bar app that shows tokens left"   # queue it for the next night
 ```
+
+It doesn't have to be code: posts, docs or a demo video (with `ffmpeg` or `vhs` installed) end up as files in the task folder. Nothing is ever posted or sent for you.
 
 In the morning:
 
