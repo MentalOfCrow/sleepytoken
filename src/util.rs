@@ -77,3 +77,31 @@ pub fn modified_within(path: &Path, days: u32) -> bool {
         })
         .unwrap_or(false)
 }
+
+pub fn read_tail(path: &Path, bytes: u64) -> String {
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return String::new();
+    };
+    let len = file.metadata().map(|m| m.len()).unwrap_or(0);
+    if len > bytes {
+        let _ = file.seek(SeekFrom::Start(len - bytes));
+    }
+    let mut buf = Vec::new();
+    let _ = file.read_to_end(&mut buf);
+    String::from_utf8_lossy(&buf).into_owned()
+}
+
+pub fn read_text(path: &Path, max_bytes: u64) -> Option<String> {
+    let size = std::fs::metadata(path).ok()?.len();
+    if size > max_bytes {
+        return None;
+    }
+    let bytes = std::fs::read(path).ok()?;
+    if path.extension().is_some_and(|e| e == "zst") {
+        let mut decoder = ruzstd::decoding::StreamingDecoder::new(bytes.as_slice()).ok()?;
+        let mut out = Vec::new();
+        decoder.read_to_end(&mut out).ok()?;
+        return Some(String::from_utf8_lossy(&out).into_owned());
+    }
+    Some(String::from_utf8_lossy(&bytes).into_owned())
+}
