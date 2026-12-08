@@ -80,3 +80,65 @@ until Wed 07:30 · results in ~/sleepytoken/2026-12-08
 > blocks `git push` and publishing where the agent supports it, and keeps each task in its own folder
 > or git worktree. That is a fence, not a sandbox: run it on a machine where an agent with shell
 > access is acceptable, and read your provider's terms on automated use of a subscription.
+
+## Quick start
+
+```sh
+npm install -g sleepytoken     # or: cargo install sleepytoken
+sleepytoken status             # which agents you have, and how much is left
+sleepytoken ideas              # what it would pick from, ranked
+sleepytoken run --until 07:30  # go to sleep
+```
+
+Something specific in mind? Give it as the first prompt, and it still never asks a question after that:
+
+```sh
+sleepytoken run "research how every coding agent reports its usage limits" --until 08:00
+sleepytoken pin "a menu bar app that shows tokens left"   # queue it for the next night
+```
+
+In the morning:
+
+```sh
+sleepytoken report    # what got done, and where
+sleepytoken replay    # the whole night in 20 seconds
+```
+
+Prebuilt binaries for macOS, Linux and Windows are on each
+[GitHub release](https://github.com/erkamyaman/sleepytoken/releases). On macOS it keeps the machine
+awake for the night (`caffeinate`); leave the laptop plugged in with the lid open.
+
+### Works with
+
+Every agent installed on your `PATH` takes part. Each one runs headless, in the task's folder:
+
+| Agent | Runs as | Knows its budget from |
+| --- | --- | --- |
+| Claude Code | `claude -p`, edits accepted, `git push`, `gh` and publishing blocked | its session logs: limit messages and reset time |
+| Codex | `codex exec --sandbox workspace-write` | its session files: 5-hour and weekly windows, used percent and reset time |
+| Gemini CLI | `gemini --approval-mode yolo` | its quota message |
+| Grok CLI | `grok --prompt` | its limit message |
+| Cursor | `cursor-agent -p --force` | its limit message |
+| Copilot CLI | `copilot -p --allow-all-tools`, `git push` denied | its limit message |
+| OpenCode, Qwen Code, Droid, Amp, Goose, Crush, Aider | their headless modes | their limit messages |
+| Anything else | your command in the config | the patterns you give it |
+
+Where a budget is readable, sleepytoken plans with it: an agent already at its limit waits for its
+reset, and the picker runs on the agent with the most left. Where it is not, the agent runs until it
+says stop. Either way, a limit message ends that agent's turn, its task goes back in the queue with
+its notes, and the agent comes back when its window resets, if that is before your wake time.
+
+### Where the ideas come from
+
+| Source | What it reads |
+| --- | --- |
+| Agent sessions | what you asked Claude Code, Codex, Gemini CLI, Copilot, Cursor, OpenCode, Qwen and Goose in the last 21 days, and how each session ended |
+| Markdown notes | unchecked `- [ ]` boxes, `Idea:` / `TODO:` / `Next:` lines and lists under headings like *Ideas* or *Next steps*, in Obsidian, Logseq, `~/notes`, Claude's memory files, and `TODO.md` / `IDEAS.md` / `ROADMAP.md` in your repositories |
+| Bear and Apple Notes | the same lines, from notes changed in the last four months |
+| Your repositories | `TODO:` and `FIXME:` comments in repositories you committed to recently, and aider's chat history |
+| GitHub | open issues assigned to you or opened by you (`gh`) |
+| Notion, Linear, Jira | recent pages and your open issues, when `NOTION_TOKEN`, `LINEAR_API_KEY` or `JIRA_URL` + `JIRA_EMAIL` + `JIRA_API_TOKEN` are set |
+
+Mining happens on your machine. Before ideas go to the picking agent, keys, tokens, passwords and
+email addresses are replaced with `[redacted]`, and only short snippets are sent. An idea that came up
+in several places, or recently, ranks higher; `sleepytoken ideas` shows the list.
