@@ -180,3 +180,41 @@ pub fn notion() -> Option<Vec<Item>> {
     }
     Some(items)
 }
+
+pub fn linear() -> Option<Vec<Item>> {
+    let key = std::env::var("LINEAR_API_KEY").ok()?;
+    let query = r#"{ viewer { assignedIssues(first: 50, filter: { state: { type: { nin: ["completed", "canceled"] } } }) { nodes { identifier title description url updatedAt } } } }"#;
+    let value = curl_json(
+        "https://api.linear.app/graphql",
+        &[format!("Authorization: {key}")],
+        Some(&json!({ "query": query })),
+    )?;
+    let nodes = value
+        .pointer("/data/viewer/assignedIssues/nodes")?
+        .as_array()?;
+    Some(
+        nodes
+            .iter()
+            .map(|n| {
+                let title = n.get("title").and_then(Value::as_str).unwrap_or_default();
+                let desc = n
+                    .get("description")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default();
+                Item {
+                    source: "Linear issue".into(),
+                    location: n
+                        .get("url")
+                        .and_then(Value::as_str)
+                        .unwrap_or("linear")
+                        .into(),
+                    text: util::cut(&format!("{title}. {desc}"), 500),
+                    when: parse_time(n.get("updatedAt")),
+                    repo: None,
+                    weight: 2.0,
+                    ended_with: None,
+                }
+            })
+            .collect(),
+    )
+}
