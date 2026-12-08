@@ -179,9 +179,9 @@ pub fn parse_duration(text: &str) -> Option<Duration> {
     let n: u64 = num.parse().ok()?;
     let secs = match unit.trim() {
         "s" => n,
-        "m" | "min" => n * 60,
-        "h" => n * 3600,
-        "d" => n * 86_400,
+        "m" | "min" => n.checked_mul(60)?,
+        "h" => n.checked_mul(3600)?,
+        "d" => n.checked_mul(86_400)?,
         _ => return None,
     };
     Some(Duration::from_secs(secs))

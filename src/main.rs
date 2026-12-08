@@ -158,7 +158,9 @@ fn real_main(cli: Cli) -> Result<()> {
                 (Some(d), _) => {
                     let d = util::parse_duration(&d)
                         .context("--for takes a duration like 6h or 90m")?;
-                    now + chrono::Duration::from_std(d)?
+                    let d = chrono::Duration::from_std(d).context("--for duration is too large")?;
+                    now.checked_add_signed(d)
+                        .context("--for duration is too large")?
                 }
                 (None, Some(t)) => wake_at(&t, now)?,
                 (None, None) => wake_at("08:00", now)?,
