@@ -117,3 +117,55 @@ fn recency(when: DateTime<Local>) -> f64 {
     let age = util::age_days(when);
     (0.5f64).powf(age / 14.0).max(0.15)
 }
+
+pub fn rank(items: Vec<Item>, limit: usize) -> Vec<Candidate> {
+    let mut groups: Vec<(HashSet<String>, Candidate)> = Vec::new();
+    for item in items {
+        let text = redact(&item.text);
+        if text.trim().len() < 12 {
+            continue;
+        }
+        let set = words(&text);
+        let base = item.weight * recency(item.when);
+        if let Some((_, c)) = groups.iter_mut().find(|(w, _)| similar(w, &set)) {
+            c.mentions += 1;
+            c.score += base * 0.6 + 0.75;
+            if !c.sources.contains(&item.source) {
+                c.sources.push(item.source);
+            }
+            if c.locations.len() < 4 && !c.locations.contains(&item.location) {
+                c.locations.push(item.location);
+            }
+            if item.when > c.when {
+                c.when = item.when;
+            }
+            if c.repo.is_none() {
+                c.repo = item.repo;
+            }
+            continue;
+        }
+        groups.push((
+            set,
+            Candidate {
+                id: 0,
+                text,
+                sources: vec![item.source],
+                locations: vec![item.location],
+                repo: item.repo,
+                ended_with: item.ended_with.map(|t| redact(&t)),
+                mentions: 1,
+                last_seen: String::new(),
+                score: base,
+                when: item.when,
+            },
+        ));
+    }
+    let mut out: Vec<Candidate> = groups.into_iter().map(|(_, c)| c).collect();
+    out.sort_by(|a, b| b.score.total_cmp(&a.score));
+    out.truncate(limit);
+    for (i, c) in out.iter_mut().enumerate() {
+        c.id = i + 1;
+        c.last_seen = c.when.format("%Y-%m-%d").to_string();
+    }
+    out
+}
