@@ -151,3 +151,42 @@ fn message_text(line: &str) -> String {
         _ => String::new(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_codex_rate_limits() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("rollout.jsonl");
+        let future = Local::now().timestamp() + 3600;
+        let week = Local::now().timestamp() + 86_400;
+        std::fs::write(
+            &file,
+            format!(
+                "{{\"type\":\"session_meta\"}}\n{{\"type\":\"event_msg\",\"payload\":{{\"type\":\"token_count\",\"rate_limits\":{{\"primary\":{{\"used_percent\":44.0,\"window_minutes\":300,\"resets_at\":{future}}},\"secondary\":{{\"used_percent\":7.0,\"resets_at\":{week}}},\"rate_limit_reached_type\":null}}}}}}\n"
+            ),
+        )
+        .unwrap();
+        let usage = codex_file(&file).unwrap();
+        assert_eq!(usage.left_percent, Some(56.0));
+        assert_eq!(usage.weekly_left_percent, Some(93.0));
+        assert!(usage.blocked_until.is_none());
+        assert_eq!(usage.resets_at.unwrap().timestamp(), future);
+    }
+
+    #[test]
+    fn codex_full_window_blocks_until_reset() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("rollout.jsonl");
+        let future = Local::now().timestamp() + 600;
+        std::fs::write(
+            &file,
+            format!("{{\"rate_limits\":{{\"primary\":{{\"used_percent\":100.0,\"resets_at\":{future}}}}}}}\n"),
+        )
+        .unwrap();
+        let usage = codex_file(&file).unwrap();
+        assert_eq!(usage.blocked_until.unwrap().timestamp(), future);
+    }
+}
