@@ -1,0 +1,46 @@
+use std::collections::HashSet;
+use std::path::PathBuf;
+use std::sync::OnceLock;
+
+use chrono::{DateTime, Local};
+use regex::Regex;
+use serde::Serialize;
+
+use crate::sources::Item;
+use crate::util;
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Candidate {
+    pub id: usize,
+    pub text: String,
+    pub sources: Vec<String>,
+    pub locations: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repo: Option<PathBuf>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ended_with: Option<String>,
+    pub mentions: usize,
+    pub last_seen: String,
+    #[serde(skip)]
+    pub score: f64,
+    #[serde(skip)]
+    pub when: DateTime<Local>,
+}
+
+fn strong() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| {
+        Regex::new(
+            r"(?i)\b(ideas?|someday|backlog|wishlist|follow[- ]?ups?|todo|next steps?|not done|later|would be (?:cool|nice|great)|we should (?:build|make|add|try|write)|i want to (?:build|make|write|try|learn)|let'?s (?:build|make)|new (?:product|tool|app|project)|side project|could build|fikir|ileride|sonra bak)\b",
+        )
+        .expect("marker regex")
+    })
+}
+
+fn medium() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| {
+        Regex::new(r"(?i)\b(should|maybe|eventually|explore|research|look into|try out|prototype|experiment)\b")
+            .expect("marker regex")
+    })
+}
