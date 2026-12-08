@@ -164,3 +164,82 @@ fn find_str<'a>(value: &'a Value, key: &str, depth: usize) -> Option<&'a str> {
         _ => None,
     }
 }
+
+fn role_of(map: &serde_json::Map<String, Value>) -> Option<Role> {
+    for key in ["role", "type", "author", "speaker"] {
+        if let Some(r) = map.get(key).and_then(Value::as_str) {
+            match r {
+                "user" | "human" => return Some(Role::User),
+                "assistant" | "gemini" | "model" | "ai" | "bot" => return Some(Role::Assistant),
+                _ => {}
+            }
+        }
+    }
+    None
+}
+
+fn absorb(value: &Value, session: &mut Session, depth: usize) {
+    if depth > 8 {
+        return;
+    }
+    match value {
+        Value::Object(map) => {
+            if let Some(role) = role_of(map) {
+                if let Some(Value::Object(inner)) = map.get("message")
+                    && role_of(inner).is_some()
+                {
+                    absorb(&map["message"], session, depth + 1);
+                    return;
+                }
+                let text = text_of(map);
+                if role == Role::User && text.contains("[SCHEDULED TASK") {
+                    session.scripted = true;
+                }
+                let clean = clean_text(&text);
+                if !clean.is_empty() {
+                    match role {
+                        Role::User => {
+                            if session.users.len() < 200 && session.users.last() != Some(&clean) {
+                                session.users.push(clean);
+                            }
+                        }
+                        Role::Assistant => session.last_assistant = Some(clean),
+                    }
+                }
+                return;
+            }
+            for v in map.values() {
+                absorb(v, session, depth + 1);
+            }
+        }
+        Value::Array(items) => {
+            for v in items {
+                absorb(v, session, depth + 1);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn text_of(map: &serde_json::Map<String, Value>) -> String {
+    for key in ["content", "text", "message", "parts"] {
+        match map.get(key) {
+            Some(Value::String(s)) => return s.clone(),
+            Some(Value::Array(parts)) => {
+                let texts: Vec<&str> = parts
+                    .iter()
+                    .filter(|p| {
+                        let kind = p.get("type").and_then(Value::as_str).unwrap_or("text");
+                        matches!(kind, "text" | "input_text" | "output_text")
+                    })
+                    .filter_map(|p| p.get("text").and_then(Value::as_str).or_else(|| p.as_str()))
+                    .collect();
+                if !texts.is_empty() {
+                    return texts.join("\n");
+                }
+            }
+            _ => {}
+        }
+    }
+    String::new()
+}
