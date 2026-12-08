@@ -1,0 +1,46 @@
+{"t": "2026-12-08T23:41:02+03:00", "kind": "start", "msg": "until Wed 07:30 · results in ~/sleepytoken/2026-12-08 · Ctrl-C stops and still writes the report"}
+{"t": "2026-12-08T23:41:03+03:00", "kind": "agent", "agent": "claude", "msg": "\u001b[2m············\u001b[0m \u001b[2mno usage report · runs until claude says stop\u001b[0m"}
+{"t": "2026-12-08T23:41:03+03:00", "kind": "agent", "agent": "codex", "msg": "\u001b[38;5;114m███████\u001b[0m\u001b[2m░░░░░\u001b[0m  62% left\u001b[2m · resets 01:40 · week 88% left\u001b[0m"}
+{"t": "2026-12-08T23:41:03+03:00", "kind": "agent", "agent": "gemini", "msg": "\u001b[2m············\u001b[0m \u001b[2mno usage report · runs until gemini says stop\u001b[0m"}
+{"t": "2026-12-08T23:41:19+03:00", "kind": "mined", "msg": "read 5 sources (claude sessions, codex sessions, markdown notes, TODO comments, GitHub issues) · 731 snippets → 60 ideas"}
+{"t": "2026-12-08T23:41:20+03:00", "kind": "note", "msg": "codex is reading the ideas and choosing tonight's work"}
+{"t": "2026-12-08T23:42:48+03:00", "kind": "picked", "task": "menu-bar-moon", "msg": "· build · came up in 4 sessions and ideas.md this week"}
+{"t": "2026-12-08T23:42:48+03:00", "kind": "picked", "task": "usage-limits-research", "msg": "· research · you said \"look into this later\" twice"}
+{"t": "2026-12-08T23:42:48+03:00", "kind": "picked", "task": "flaky-replay-test", "msg": "· fix on branch sleepytoken/2026-12-08-flaky-replay-test"}
+{"t": "2026-12-08T23:42:50+03:00", "kind": "phase", "agent": "claude", "task": "menu-bar-moon", "msg": "grilling"}
+{"t": "2026-12-08T23:42:50+03:00", "kind": "phase", "agent": "codex", "task": "usage-limits-research", "msg": "grilling"}
+{"t": "2026-12-08T23:42:51+03:00", "kind": "phase", "agent": "gemini", "task": "flaky-replay-test", "msg": "grilling"}
+{"t": "2026-12-08T23:58:12+03:00", "kind": "made", "agent": "claude", "task": "menu-bar-moon", "msg": "SPEC.md"}
+{"t": "2026-12-08T23:58:13+03:00", "kind": "saved", "agent": "claude", "task": "menu-bar-moon", "msg": "3 files changed, 96 insertions(+)"}
+{"t": "2026-12-08T23:58:14+03:00", "kind": "phase", "agent": "claude", "task": "menu-bar-moon", "msg": "building"}
+{"t": "2026-12-09T00:04:40+03:00", "kind": "made", "agent": "gemini", "task": "flaky-replay-test", "msg": "SPEC.md"}
+{"t": "2026-12-09T00:04:41+03:00", "kind": "phase", "agent": "gemini", "task": "flaky-replay-test", "msg": "building"}
+{"t": "2026-12-09T00:09:30+03:00", "kind": "made", "agent": "codex", "task": "usage-limits-research", "msg": "SPEC.md"}
+{"t": "2026-12-09T00:09:31+03:00", "kind": "phase", "agent": "codex", "task": "usage-limits-research", "msg": "building"}
+{"t": "2026-12-09T01:12:05+03:00", "kind": "done", "agent": "gemini", "task": "flaky-replay-test"}
+{"t": "2026-12-09T01:12:06+03:00", "kind": "saved", "agent": "gemini", "task": "flaky-replay-test", "msg": "2 files changed, 31 insertions(+), 9 deletions(-)"}
+{"t": "2026-12-09T01:38:44+03:00", "kind": "limit", "agent": "codex", "task": "usage-limits-research", "msg": "back at 01:40 · usage-limits-research goes back in the queue"}
+{"t": "2026-12-09T01:38:45+03:00", "kind": "saved", "agent": "codex", "task": "usage-limits-research", "msg": "4 files changed, 212 insertions(+)"}
+{"t": "2026-12-09T01:38:46+03:00", "kind": "handoff", "agent": "gemini", "task": "usage-limits-research"}
+{"t": "2026-12-09T01:38:46+03:00", "kind": "phase", "agent": "gemini", "task": "usage-limits-research", "msg": "building"}
+{"t": "2026-12-09T01:40:01+03:00", "kind": "back", "agent": "codex", "msg": "window reset, back to work"}
+{"t": "2026-12-09T02:14:09+03:00", "kind": "limit", "agent": "claude", "task": "menu-bar-moon", "msg": "back at 05:00 · menu-bar-moon goes back in the queue"}
+{"t": "2026-12-09T02:14:10+03:00", "kind": "saved", "agent": "claude", "task": "menu-bar-moon", "msg": "11 files changed, 487 insertions(+)"}
+{"t": "2026-12-09T02:14:11+03:00", "kind": "handoff", "agent": "codex", "task": "menu-bar-moon"}
+{"t": "2026-12-09T02:14:11+03:00", "kind": "phase", "agent": "codex", "task": "menu-bar-moon", "msg": "building"}
+{"t": "2026-12-09T03:02:57+03:00", "kind": "done", "agent": "gemini", "task": "usage-limits-research"}
+{"t": "2026-12-09T03:02:58+03:00", "kind": "saved", "agent": "gemini", "task": "usage-limits-research", "msg": "2 files changed, 140 insertions(+)"}
+{"t": "2026-12-09T03:03:30+03:00", "kind": "note", "msg": "gemini is choosing more work from your ideas"}
+{"t": "2026-12-09T03:04:51+03:00", "kind": "picked", "task": "sessions-search", "msg": "· build · \"I keep losing old chats\", 3 times in November"}
+{"t": "2026-12-09T03:04:52+03:00", "kind": "phase", "agent": "gemini", "task": "sessions-search", "msg": "grilling"}
+{"t": "2026-12-09T03:27:18+03:00", "kind": "made", "agent": "gemini", "task": "sessions-search", "msg": "SPEC.md"}
+{"t": "2026-12-09T03:27:19+03:00", "kind": "phase", "agent": "gemini", "task": "sessions-search", "msg": "building"}
+{"t": "2026-12-09T04:31:40+03:00", "kind": "done", "agent": "codex", "task": "menu-bar-moon"}
+{"t": "2026-12-09T04:31:41+03:00", "kind": "saved", "agent": "codex", "task": "menu-bar-moon", "msg": "6 files changed, 158 insertions(+), 22 deletions(-)"}
+{"t": "2026-12-09T05:00:00+03:00", "kind": "back", "agent": "claude", "msg": "window reset, back to work"}
+{"t": "2026-12-09T05:46:12+03:00", "kind": "limit", "agent": "gemini", "task": "sessions-search", "msg": "back at 08:41 · sessions-search goes back in the queue"}
+{"t": "2026-12-09T05:46:13+03:00", "kind": "saved", "agent": "gemini", "task": "sessions-search", "msg": "7 files changed, 301 insertions(+)"}
+{"t": "2026-12-09T05:46:14+03:00", "kind": "handoff", "agent": "claude", "task": "sessions-search"}
+{"t": "2026-12-09T05:46:14+03:00", "kind": "phase", "agent": "claude", "task": "sessions-search", "msg": "building"}
+{"t": "2026-12-09T07:30:00+03:00", "kind": "saved", "agent": "claude", "task": "sessions-search", "msg": "3 files changed, 88 insertions(+)"}
+{"t": "2026-12-09T07:30:02+03:00", "kind": "end", "msg": "3 done, 1 in progress, 19 runs, 3 limits hit · ~/sleepytoken/2026-12-08/REPORT.md"}
