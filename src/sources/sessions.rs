@@ -104,3 +104,63 @@ fn session_items(agent: &str, path: &Path, when: DateTime<Local>, s: Session) ->
     }
     out
 }
+
+pub fn read_file(path: &Path) -> Option<Session> {
+    let mut session = Session::default();
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+    if ext == "json" {
+        let text = util::read_text(path, 30 * 1024 * 1024)?;
+        let value: Value = serde_json::from_str(&text).ok()?;
+        absorb(&value, &mut session, 0);
+    } else if ext == "zst" {
+        let text = util::read_text(path, 100 * 1024 * 1024)?;
+        for line in text.lines() {
+            absorb_line(line, &mut session);
+        }
+    } else {
+        let file = std::fs::File::open(path).ok()?;
+        for line in BufReader::new(file).split(b'\n').map_while(Result::ok) {
+            if line.len() > 2 * 1024 * 1024 {
+                continue;
+            }
+            absorb_line(&String::from_utf8_lossy(&line), &mut session);
+        }
+    }
+    (!session.users.is_empty() && !session.scripted).then_some(session)
+}
+
+fn absorb_line(line: &str, session: &mut Session) {
+    let interesting = line.contains("\"user\"")
+        || line.contains("\"assistant\"")
+        || line.contains("\"gemini\"")
+        || line.contains("\"model\"")
+        || (session.cwd.is_none() && line.contains("\"cwd\""));
+    if !interesting || line.contains("\"isSidechain\":true") {
+        return;
+    }
+    if line.contains("\"entrypoint\":\"sdk") {
+        session.scripted = true;
+        return;
+    }
+    if let Ok(value) = serde_json::from_str::<Value>(line) {
+        if session.cwd.is_none()
+            && let Some(cwd) = find_str(&value, "cwd", 0)
+        {
+            session.cwd = Some(PathBuf::from(cwd));
+        }
+        absorb(&value, session, 0);
+    }
+}
+
+fn find_str<'a>(value: &'a Value, key: &str, depth: usize) -> Option<&'a str> {
+    if depth > 3 {
+        return None;
+    }
+    match value {
+        Value::Object(map) => map
+            .get(key)
+            .and_then(Value::as_str)
+            .or_else(|| map.values().find_map(|v| find_str(v, key, depth + 1))),
+        _ => None,
+    }
+}
