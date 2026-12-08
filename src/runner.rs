@@ -109,3 +109,20 @@ pub fn invoke(
         ))
     }
 }
+
+fn stop(child: &mut std::process::Child) {
+    #[cfg(unix)]
+    {
+        let group = format!("-{}", child.id());
+        let _ = Command::new("kill").args(["-TERM", &group]).status();
+        for _ in 0..20 {
+            if matches!(child.try_wait(), Ok(Some(_))) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        let _ = Command::new("kill").args(["-KILL", &group]).status();
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
