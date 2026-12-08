@@ -1,0 +1,21 @@
+{
+  "name": "sleepytoken",
+  "version": "0.0.0",
+  "description": "Spend the tokens you would waste. While you sleep, every coding agent you have works through the ideas in your own notes and sessions, until each usage limit runs out.",
+  "keywords": ["claude-code", "codex", "gemini", "grok", "cursor", "agents", "tokens", "autonomous", "usage-limits"],
+  "author": "Erkam Yaman (https://github.com/erkamyaman)",
+  "funding": "https://github.com/sponsors/erkamyaman",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/erkamyaman/sleepytoken.git"
+  },
+  "homepage": "https://github.com/erkamyaman/sleepytoken",
+  "bin": {
+    "sleepytoken": "bin/sleepytoken.js"
+  },
+  "files": ["bin", "binaries"],
+  "engines": {
+    "node": ">=18"
+  }
+}
