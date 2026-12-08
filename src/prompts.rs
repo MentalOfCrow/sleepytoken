@@ -37,3 +37,23 @@ Reply with only a JSON array, no prose, in this shape:
 [{{\"title\": \"short name\", \"kind\": \"build\" | \"research\" | \"fix\", \"repo\": \"absolute path from a candidate, only for kind fix, else null\", \"why\": \"one sentence: why this, citing how often and where it came up\", \"brief\": \"2 to 4 sentences: what should exist by morning\", \"candidates\": [ids]}}]"
     )
 }
+
+pub fn grill(kind: &str) -> String {
+    let deliverable = match kind {
+        "research" => "a research report",
+        "fix" => "a change in this repository",
+        _ => "a working project",
+    };
+    format!(
+        "Read TASK.md. Nothing is built yet. Before any code, grill this idea: interview it relentlessly the way the grill-me method does, except that the user is asleep, so you ask every question and you answer it yourself.
+
+How to grill:
+- Map the idea as a design tree: every decision branches into the decisions that hang off it.
+- Work in rounds. A round is every decision whose prerequisites are already settled. Number each question, then answer it with a recommendation and the evidence behind it: the user's own notes and sessions quoted in TASK.md, files here, and facts you look up. Finding facts is your job: look them up, never guess. The decisions are yours too, tonight: make each one the way the user's notes suggest they would.
+- Each round's answers open the next round. Keep going until every branch is visited and nothing is silently assumed.
+
+Write every round, questions and answers, to GRILL.md. Then write SPEC.md: the goal, each decision and its reason, exactly what will exist by morning ({deliverable}), what is out of scope tonight, and how to check it works. Do not write any code in this step.
+
+{RULES}"
+    )
+}
