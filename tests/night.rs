@@ -96,3 +96,100 @@ fn ideas_come_from_notes() {
     assert_eq!(texts.len(), 3, "{texts:?}");
     assert!(texts.iter().any(|t| t.contains("menu bar moon")));
 }
+
+#[test]
+fn a_night_hands_work_over_when_an_agent_hits_its_limit() {
+    let (_tmp, root, config) = setup();
+    let out_dir = root.join("nights");
+    let pin = sleepytoken(&root, &config)
+        .args(["pin", "write", "a", "haiku", "about", "tokens"])
+        .output()
+        .unwrap();
+    assert!(pin.status.success());
+    let out = sleepytoken(&root, &config)
+        .args([
+            "run",
+            "--for",
+            "3m",
+            "--agents",
+            "sleepy,steady",
+            "--max-tasks",
+            "3",
+            "--out",
+        ])
+        .arg(&out_dir)
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let night = std::fs::read_dir(&out_dir)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let tasks: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(night.join("tasks.json")).unwrap()).unwrap();
+    let tasks = tasks.as_array().unwrap();
+    assert_eq!(tasks.len(), 3, "{stdout}");
+    assert_eq!(tasks[0]["title"], "write a haiku about tokens");
+    for t in tasks {
+        assert_eq!(t["status"], "done", "{stdout}");
+        let dir = PathBuf::from(t["dir"].as_str().unwrap());
+        for f in ["TASK.md", "GRILL.md", "SPEC.md", "DONE.md"] {
+            assert!(dir.join(f).is_file(), "{} lacks {f}", dir.display());
+        }
+    }
+    let stopped_notes = tasks.iter().any(|t| {
+        let dir = PathBuf::from(t["dir"].as_str().unwrap());
+        std::fs::read_to_string(dir.join("NOTES.md"))
+            .unwrap_or_default()
+            .contains("sleepy stopped: it hit its usage limit")
+    });
+    assert!(stopped_notes, "no task notes say where sleepy stopped");
+    let first = PathBuf::from(tasks[0]["dir"].as_str().unwrap());
+    let commits = Command::new("git")
+        .arg("-C")
+        .arg(&first)
+        .args(["log", "--format=%s"])
+        .output()
+        .unwrap();
+    let commits = String::from_utf8_lossy(&commits.stdout);
+    assert!(commits.contains("sleepytoken: "), "{commits}");
+    let task_md = std::fs::read_to_string(night.join("night-demo-one/TASK.md")).unwrap();
+    assert!(task_md.contains("tiny hello file generator"), "{task_md}");
+
+    let events = std::fs::read_to_string(night.join("events.jsonl")).unwrap();
+    assert!(
+        events.contains(r#""kind":"limit","agent":"sleepy""#),
+        "{events}"
+    );
+    assert!(
+        events.contains(r#""kind":"handoff","agent":"steady""#),
+        "{events}"
+    );
+    assert!(
+        events.contains(r#""kind":"back","agent":"sleepy""#),
+        "{events}"
+    );
+    let report = std::fs::read_to_string(night.join("REPORT.md")).unwrap();
+    assert!(report.contains("3 done"), "{report}");
+    assert!(report.contains("| sleepy |"), "{report}");
+    assert!(stdout.contains("good morning"), "{stdout}");
+    assert_eq!(
+        std::fs::read_to_string(root.join("state/queue.md")).unwrap(),
+        ""
+    );
+
+    let replay = sleepytoken(&root, &config)
+        .args(["replay", "--seconds", "1"])
+        .arg(&night)
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&replay.stdout).contains("hit its limit"));
+}
