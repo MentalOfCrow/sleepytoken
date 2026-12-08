@@ -73,3 +73,21 @@ impl Task {
         self.dir.join("DONE.md").is_file()
     }
 }
+
+pub fn parse_picks(output: &str) -> Vec<Pick> {
+    let starts: Vec<usize> = output.match_indices('[').map(|(i, _)| i).collect();
+    let ends: Vec<usize> = output.match_indices(']').map(|(i, _)| i).collect();
+    for &start in &starts {
+        for &end in ends.iter().rev() {
+            if end <= start {
+                break;
+            }
+            if let Ok(picks) = serde_json::from_str::<Vec<Pick>>(&output[start..=end])
+                && !picks.is_empty()
+            {
+                return picks;
+            }
+        }
+    }
+    Vec::new()
+}
