@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 (2026-12-08)
+
+- README: the logo is centered and the intro is shorter, so the package pages on npm and crates.io match GitHub.
+
 ## 1.0.0 (2026-12-08)
 
 First version.
