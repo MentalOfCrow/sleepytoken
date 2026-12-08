@@ -95,3 +95,25 @@ pub fn redact(text: &str) -> String {
     }
     out
 }
+
+fn words(text: &str) -> HashSet<String> {
+    text.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.len() > 2)
+        .map(str::to_lowercase)
+        .collect()
+}
+
+fn similar(a: &HashSet<String>, b: &HashSet<String>) -> bool {
+    if a.is_empty() || b.is_empty() {
+        return false;
+    }
+    let inter = a.intersection(b).count() as f64;
+    let small = a.len().min(b.len()) as f64;
+    let union = a.union(b).count() as f64;
+    inter / union >= 0.55 || (small >= 6.0 && inter / small >= 0.8)
+}
+
+fn recency(when: DateTime<Local>) -> f64 {
+    let age = util::age_days(when);
+    (0.5f64).powf(age / 14.0).max(0.15)
+}
