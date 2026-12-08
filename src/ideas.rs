@@ -70,3 +70,28 @@ pub fn marker_weight(text: &str) -> f64 {
     let m = medium().find_iter(text).count() as f64;
     (s * 2.0 + m * 0.75).min(4.0)
 }
+
+pub fn redact(text: &str) -> String {
+    static R: OnceLock<Vec<Regex>> = OnceLock::new();
+    let patterns = R.get_or_init(|| {
+        [
+            r"sk-[A-Za-z0-9_\-]{16,}",
+            r"(?:ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{20,}",
+            r"xox[abprs]-[A-Za-z0-9\-]{10,}",
+            r"AKIA[0-9A-Z]{16}",
+            r"AIza[0-9A-Za-z_\-]{30,}",
+            r"(?i)bearer\s+[A-Za-z0-9._\-]{16,}",
+            r"(?i)(?:password|passwd|secret|token|api[_-]?key)\s*[:=]\s*\S+",
+            r"[A-Za-z0-9+/=_\-]{40,}",
+            r"[\w.+-]+@[\w-]+\.[\w.-]+",
+        ]
+        .iter()
+        .map(|p| Regex::new(p).expect("redaction regex"))
+        .collect()
+    });
+    let mut out = text.to_string();
+    for re in patterns {
+        out = re.replace_all(&out, "[redacted]").into_owned();
+    }
+    out
+}
