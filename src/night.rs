@@ -386,3 +386,58 @@ pub fn run(cfg: &Config, opts: Options) -> Result<()> {
     log.emit("end", "", "", &summary);
     Ok(())
 }
+
+fn picker_order(states: &[AgentState], picker: Option<&str>) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..states.len()).collect();
+    order.sort_by_key(|&i| {
+        let name = states[i].agent.name.as_str();
+        let chosen = picker == Some(name);
+        let left = states[i].usage.left_percent.unwrap_or(50.0);
+        let pref = PREFERENCE
+            .iter()
+            .position(|p| *p == name)
+            .unwrap_or(PREFERENCE.len());
+        (!chosen, -(left as i64), pref)
+    });
+    order
+}
+
+fn pick(
+    agent: &Agent,
+    candidates: &[Candidate],
+    count: usize,
+    taken: &[Task],
+    night: &Path,
+    wake: DateTime<Local>,
+) -> std::result::Result<Vec<tasks::Pick>, Outcome> {
+    let dir = night.join(".picker");
+    std::fs::create_dir_all(&dir).map_err(|e| Outcome::Failed(e.to_string()))?;
+    let titles: Vec<String> = taken.iter().map(|t| t.title.clone()).collect();
+    let prompt = prompts::pick(candidates, count, &titles);
+    let n = std::fs::read_dir(&dir).map(|d| d.count()).unwrap_or(0);
+    let log = dir.join(format!("{:02}-{}.log", n + 1, agent.name));
+    let deadline = (Local::now() + chrono::Duration::minutes(20)).min(wake);
+    let matcher = Matcher::new(&agent.limit_patterns);
+    match runner::invoke(agent, &matcher, &prompt, &dir, &log, deadline, &mut || {}) {
+        Outcome::Ok => {
+            let text = std::fs::read_to_string(&log).unwrap_or_default();
+            let picks = tasks::parse_picks(&text);
+            if picks.is_empty() {
+                Err(Outcome::Failed("the reply had no JSON list".into()))
+            } else {
+                let mut fresh: Vec<tasks::Pick> = Vec::new();
+                for p in picks {
+                    let dup = taken
+                        .iter()
+                        .any(|t| t.title.eq_ignore_ascii_case(&util::cut(&p.title, 80)))
+                        || fresh.iter().any(|f| f.title.eq_ignore_ascii_case(&p.title));
+                    if !dup {
+                        fresh.push(p);
+                    }
+                }
+                Ok(fresh.into_iter().take(count).collect())
+            }
+        }
+        other => Err(other),
+    }
+}
