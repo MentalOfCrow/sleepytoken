@@ -114,6 +114,16 @@ pub fn git_root(start: &Path) -> Option<PathBuf> {
     None
 }
 
+fn code_fence(line: &str) -> Option<(&str, &str)> {
+    let marker = *line.as_bytes().first()?;
+    if !matches!(marker, b'`' | b'~') {
+        return None;
+    }
+    let width = line.bytes().take_while(|&byte| byte == marker).count();
+    let info = &line[width..];
+    (width >= 3 && (marker != b'`' || !info.contains('`'))).then_some((&line[..width], info))
+}
+
 pub fn lines_with_ideas(
     body: &str,
     source: &str,
@@ -124,14 +134,23 @@ pub fn lines_with_ideas(
     let mut out = Vec::new();
     let lines: Vec<&str> = body.lines().collect();
     let mut heading = String::new();
-    let mut in_code = false;
+    let mut open_fence = None;
     for (i, raw) in lines.iter().enumerate() {
         let line = raw.trim();
-        if line.starts_with("```") {
-            in_code = !in_code;
+        let fence = code_fence(line);
+        if let Some(open) = open_fence {
+            if let Some((marker, "")) = fence
+                && marker.starts_with(open)
+            {
+                open_fence = None;
+            }
             continue;
         }
-        if in_code || line.is_empty() {
+        if let Some((marker, _)) = fence {
+            open_fence = Some(marker);
+            continue;
+        }
+        if line.is_empty() {
             continue;
         }
         if let Some(h) = line.strip_prefix('#') {
@@ -167,6 +186,7 @@ pub fn lines_with_ideas(
                 || next.starts_with('#')
                 || next.starts_with("- ")
                 || next.starts_with("* ")
+                || code_fence(next).is_some()
                 || ideas::starts_like_idea(next)
             {
                 break;
@@ -201,5 +221,30 @@ mod tests {
         assert!(items[0].text.contains("under \"Plans\""));
         assert_eq!(items[0].location, "notes.md:2");
         assert!(items[1].text.contains("menu bar"));
+    }
+
+    #[test]
+    fn fenced_examples_do_not_become_ideas_or_extend_the_previous_one() {
+        let cases = [
+            "~~~~markdown\nIdea: example inside the tilde block\n```\nIdea: still in the tilde block\n~~~\nIdea: a short fence does not close the block\n~~~~ example\nIdea: a closing fence cannot have a language\n~~~~~",
+            "````markdown\nIdea: example inside the backtick block\n```\nIdea: still in the backtick block\n````",
+        ];
+        for fence in cases {
+            let body = format!("Idea: Add export settings\n{fence}\nIdea: Add a print layout");
+            let items = lines_with_ideas(&body, "markdown", "notes.md", Local::now(), None);
+            let texts: Vec<_> = items.iter().map(|item| item.text.as_str()).collect();
+            assert_eq!(
+                texts,
+                ["Idea: Add export settings", "Idea: Add a print layout"]
+            );
+        }
+    }
+
+    #[test]
+    fn inline_backticks_do_not_open_a_code_fence() {
+        let body = "```inline code here```\nIdea: Add a font picker\n";
+        let items = lines_with_ideas(body, "markdown", "notes.md", Local::now(), None);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].text, "Idea: Add a font picker");
     }
 }
