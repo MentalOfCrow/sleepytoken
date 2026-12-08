@@ -153,3 +153,79 @@ pub fn from_pick(pick: &Pick, candidates: &[Candidate], night: &Path, taken: &[T
         limited_by: Vec::new(),
     }
 }
+
+pub fn pinned(text: &str, why: &str, night: &Path, taken: &[Task]) -> Task {
+    if let Some(rest) = text.strip_prefix("continue ") {
+        let dir = util::expand(rest.trim());
+        if dir.join("TASK.md").is_file() {
+            let task_md = std::fs::read_to_string(dir.join("TASK.md")).unwrap_or_default();
+            let title = task_md
+                .lines()
+                .find_map(|l| l.strip_prefix("# "))
+                .unwrap_or(rest)
+                .to_string();
+            let kind = task_md
+                .lines()
+                .find_map(|l| l.strip_prefix("Kind: "))
+                .unwrap_or("build")
+                .to_string();
+            let base = dir
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            return Task {
+                slug: unique_slug(&base, taken),
+                title,
+                kind,
+                why: why.into(),
+                brief: String::new(),
+                repo: None,
+                from: vec![util::tilde(&dir)],
+                dir,
+                branch: None,
+                status: Status::Pending,
+                agents: Vec::new(),
+                last_agent: None,
+                runs: 0,
+                failures: 0,
+                note: String::new(),
+                limited_by: Vec::new(),
+            };
+        }
+    }
+    let lower = text.to_lowercase();
+    let kind = if lower.starts_with("research") || lower.contains("look into") {
+        "research"
+    } else {
+        "build"
+    };
+    let slug = unique_slug(&util::slug(text), taken);
+    Task {
+        dir: night.join(&slug),
+        slug,
+        title: util::cut(text, 80),
+        kind: kind.into(),
+        why: why.into(),
+        brief: text.into(),
+        repo: None,
+        from: Vec::new(),
+        branch: None,
+        status: Status::Pending,
+        agents: Vec::new(),
+        last_agent: None,
+        runs: 0,
+        failures: 0,
+        note: String::new(),
+        limited_by: Vec::new(),
+    }
+}
+
+fn unique_slug(base: &str, taken: &[Task]) -> String {
+    let mut slug = base.to_string();
+    let mut n = 2;
+    while taken.iter().any(|t| t.slug == slug) {
+        slug = format!("{base}-{n}");
+        n += 1;
+    }
+    slug
+}
