@@ -169,3 +169,84 @@ pub fn rank(items: Vec<Item>, limit: usize) -> Vec<Candidate> {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::Duration;
+
+    fn item(text: &str, source: &str, weight: f64, days_ago: i64) -> Item {
+        Item {
+            source: source.into(),
+            location: format!("{source}.md"),
+            text: text.into(),
+            when: Local::now() - Duration::days(days_ago),
+            repo: None,
+            weight,
+            ended_with: None,
+        }
+    }
+
+    #[test]
+    fn markers() {
+        assert!(marker_weight("Idea: a menu bar app for tokens") >= 2.0);
+        assert!(marker_weight("we should build a grok adapter later") >= 4.0);
+        assert_eq!(marker_weight("fix the failing build"), 0.0);
+    }
+
+    #[test]
+    fn idea_prefixes_and_headings() {
+        assert!(starts_like_idea("Idea: a menu bar app"));
+        assert!(starts_like_idea("- **TODO:** add grok"));
+        assert!(starts_like_idea("Next steps - ship it"));
+        assert!(!starts_like_idea("Traces are examined later with the CLI:"));
+        assert!(idea_heading("Next steps"));
+        assert!(!idea_heading("Breaking Changes"));
+    }
+
+    #[test]
+    fn redacts_secrets() {
+        let t =
+            redact("use sk-abcdefghijklmnopqrstuv and mail me at a.b@example.com, token=xyz123");
+        assert!(!t.contains("sk-abc"));
+        assert!(!t.contains("example.com"));
+        assert!(!t.contains("xyz123"));
+    }
+
+    #[test]
+    fn merges_repeats_and_prefers_recent() {
+        let items = vec![
+            item(
+                "build a grok adapter for the overnight runner",
+                "claude session",
+                2.0,
+                1,
+            ),
+            item(
+                "Idea: grok adapter for the overnight runner",
+                "markdown",
+                2.0,
+                3,
+            ),
+            item(
+                "old idea about a pottery website someday",
+                "markdown",
+                2.0,
+                90,
+            ),
+            item(
+                "research usage limits of every coding agent",
+                "codex session",
+                2.0,
+                2,
+            ),
+        ];
+        let ranked = rank(items, 10);
+        assert_eq!(ranked.len(), 3);
+        assert!(ranked[0].text.contains("grok"));
+        assert_eq!(ranked[0].mentions, 2);
+        assert_eq!(ranked[0].sources, ["claude session", "markdown"]);
+        assert!(ranked[2].text.contains("pottery"));
+        assert_eq!(ranked[0].id, 1);
+    }
+}
