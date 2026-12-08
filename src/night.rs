@@ -138,3 +138,251 @@ pub fn take_queue() -> Vec<String> {
     }
     items
 }
+
+pub fn run(cfg: &Config, opts: Options) -> Result<()> {
+    let start = Local::now();
+    if opts.wake <= start {
+        bail!("the wake time has already passed");
+    }
+    let date = start.format("%Y-%m-%d").to_string();
+    let night = night_dir(&opts.out, &date);
+    std::fs::create_dir_all(&night)?;
+    let log = Log::open(&night.join("events.jsonl"));
+    log.emit(
+        "start",
+        "",
+        "",
+        &format!(
+            "until {} · results in {} · Ctrl-C stops and still writes the report",
+            opts.wake.format("%a %H:%M"),
+            util::tilde(&night)
+        ),
+    );
+
+    let every = agents::all(cfg);
+    let mut runnable: Vec<Agent> = every.iter().filter(|a| a.path.is_some()).cloned().collect();
+    if let Some(only) = &opts.only_agents {
+        runnable.retain(|a| only.contains(&a.name));
+    }
+    if runnable.is_empty() {
+        bail!(
+            "no coding agent found on PATH (looked for {})",
+            every
+                .iter()
+                .map(|a| a.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+    }
+    let mut states: Vec<AgentState> = runnable
+        .into_iter()
+        .map(|agent| {
+            let usage = usage::read(&agent);
+            AgentState {
+                blocked_until: usage.blocked_until.filter(|u| *u > start),
+                agent,
+                usage,
+                runs: 0,
+                limits: 0,
+                failures_in_row: 0,
+                retired: false,
+                minutes: 0,
+            }
+        })
+        .collect();
+    for s in &states {
+        log.emit("agent", &s.agent.name, "", &usage_line(&s.agent, &s.usage));
+    }
+    keep_awake();
+
+    let (items, reports) = sources::collect(cfg, &every);
+    let snippets = items.len();
+    let candidates = ideas::rank(items, 60);
+    let source_names: Vec<String> = reports
+        .iter()
+        .filter(|r| r.items > 0)
+        .map(|r| r.name.clone())
+        .collect();
+    log.emit(
+        "mined",
+        "",
+        "",
+        &format!(
+            "read {} sources ({}) · {snippets} snippets → {} ideas",
+            source_names.len(),
+            source_names.join(", "),
+            candidates.len()
+        ),
+    );
+
+    let mut task_list: Vec<Task> = Vec::new();
+    if let Some(prompt) = &opts.prompt {
+        let t = tasks::pinned(
+            prompt,
+            "You asked for this before going to sleep.",
+            &night,
+            &task_list,
+        );
+        task_list.push(t);
+    }
+    if !opts.dry_run {
+        for pin in take_queue() {
+            let t = tasks::pinned(
+                &pin,
+                "You pinned this with `sleepytoken pin`.",
+                &night,
+                &task_list,
+            );
+            task_list.push(t);
+        }
+    }
+
+    if opts.dry_run {
+        println!();
+        println!(
+            "{}",
+            ui::bold("Top ideas tonight (dry run, no agent was started):")
+        );
+        for c in candidates.iter().take(10) {
+            println!(
+                "  {} {} {}",
+                ui::moon(&format!("{:>2}.", c.id)),
+                util::cut(&c.text, 90),
+                ui::dim(&format!("· {} ×{}", c.sources.join(", "), c.mentions))
+            );
+        }
+        let _ = std::fs::remove_dir_all(&night);
+        return Ok(());
+    }
+
+    let want = opts
+        .first_pick
+        .min(opts.max_tasks)
+        .saturating_sub(task_list.len());
+    if want > 0 && !candidates.is_empty() {
+        let order = picker_order(&states, opts.picker.as_deref());
+        let mut picked = false;
+        for i in order {
+            if states[i].blocked_until.is_some() {
+                continue;
+            }
+            log.emit(
+                "note",
+                "",
+                "",
+                &format!(
+                    "{} is reading the ideas and choosing tonight's work",
+                    states[i].agent.name
+                ),
+            );
+            match pick(
+                &states[i].agent,
+                &candidates,
+                want,
+                &task_list,
+                &night,
+                opts.wake,
+            ) {
+                Ok(picks) => {
+                    states[i].runs += 1;
+                    for p in &picks {
+                        let t = tasks::from_pick(p, &candidates, &night, &task_list);
+                        task_list.push(t);
+                    }
+                    picked = !picks.is_empty();
+                    break;
+                }
+                Err(Outcome::Limit(reset)) => {
+                    let until = reset.filter(|r| *r > Local::now()).unwrap_or_else(|| {
+                        Local::now() + chrono::Duration::minutes(opts.retry_minutes as i64)
+                    });
+                    states[i].limits += 1;
+                    states[i].blocked_until = Some(until);
+                    log.emit(
+                        "limit",
+                        &states[i].agent.name,
+                        "",
+                        &format!("back at {}", until.format("%H:%M")),
+                    );
+                }
+                Err(other) => {
+                    log.emit(
+                        "fail",
+                        &states[i].agent.name,
+                        "",
+                        &format!("could not pick: {other:?}"),
+                    );
+                }
+            }
+        }
+        if !picked {
+            log.emit(
+                "note",
+                "",
+                "",
+                "no agent could pick, so tonight runs the top ideas as ranked",
+            );
+            for c in candidates.iter().take(want) {
+                let pick = tasks::Pick {
+                    title: util::cut(&c.text, 60),
+                    kind: Some(if c.repo.is_some() { "fix" } else { "build" }.into()),
+                    repo: c.repo.as_ref().map(|r| r.display().to_string()),
+                    why: Some(format!(
+                        "Came up {} time(s), last on {}.",
+                        c.mentions, c.last_seen
+                    )),
+                    brief: Some(c.text.clone()),
+                    candidates: vec![serde_json::Value::from(c.id)],
+                };
+                let t = tasks::from_pick(&pick, &candidates, &night, &task_list);
+                task_list.push(t);
+            }
+        }
+    }
+
+    for t in &mut task_list {
+        tasks::prepare(t, &date)?;
+        let detail = if t.kind == "fix" {
+            format!("· fix on branch {}", t.branch.as_deref().unwrap_or("?"))
+        } else {
+            format!("· {} · {}", t.kind, util::cut(&t.why, 90))
+        };
+        log.emit("picked", "", &t.slug, &detail);
+    }
+    if task_list.is_empty() {
+        log.emit(
+            "end",
+            "",
+            "",
+            "nothing to work on tonight. Pin something with `sleepytoken pin \"...\"`.",
+        );
+        return Ok(());
+    }
+
+    let shared = Mutex::new(Shared {
+        tasks: task_list,
+        agents: states,
+        candidates,
+        refilling: false,
+        no_more_ideas: false,
+        start,
+    });
+    let _ = ctrlc::set_handler(runner::request_stop);
+    let count = shared.lock().map(|s| s.agents.len()).unwrap_or(0);
+    std::thread::scope(|scope| {
+        for i in 0..count {
+            let shared = &shared;
+            let log = &log;
+            let opts = &opts;
+            let night = night.as_path();
+            let date = date.as_str();
+            scope.spawn(move || worker(i, shared, log, opts, night, date));
+        }
+    });
+
+    let shared = shared.into_inner().unwrap_or_else(|e| e.into_inner());
+    save(&night, &shared.tasks);
+    let summary = report::write(&night, &shared.tasks, &shared.agents, start, Local::now())?;
+    log.emit("end", "", "", &summary);
+    Ok(())
+}
