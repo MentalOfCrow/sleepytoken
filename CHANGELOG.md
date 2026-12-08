@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3 (2026-12-08)
+
+- README: a Sponsors section with CodeRabbit, Atak Domain and individual sponsors.
+- The demo GIF shows the current version.
+
 ## 1.0.2 (2026-12-08)
 
 - README: the demo GIF now shows `sleepytoken run --until 07:30`, the command you would actually type.
