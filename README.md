@@ -142,3 +142,23 @@ its notes, and the agent comes back when its window resets, if that is before yo
 Mining happens on your machine. Before ideas go to the picking agent, keys, tokens, passwords and
 email addresses are replaced with `[redacted]`, and only short snippets are sent. An idea that came up
 in several places, or recently, ranks higher; `sleepytoken ideas` shows the list.
+
+## What a night leaves behind
+
+```text
+~/sleepytoken/2026-12-08/
+  REPORT.md            the morning report
+  events.jsonl         every step, for `replay`
+  grok-adapter/        one folder per task
+    TASK.md            the idea, why it was picked, and the notes it came from
+    GRILL.md           every question the agent asked itself, and its answers
+    SPEC.md            what it decided to build
+    NOTES.md           progress, so another agent can take over
+    DONE.md            what was made, how to try it, what is left
+    ...                the project itself
+```
+
+Each task folder is its own local git repository, with one checkpoint commit per run, so
+`git log` shows how the night went. A fix to one of your repositories is made in a git worktree on a local branch
+(`sleepytoken/2026-12-08-<task>`) and never pushed. The report says how to keep it, continue it the
+next night (`sleepytoken pin "continue <folder>"`), or throw it away.
