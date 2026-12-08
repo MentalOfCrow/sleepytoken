@@ -1,12 +1,11 @@
 <p align="center">
-  <img src="docs/assets/logo.png" width="220" height="220" alt="The sleepy token: an orange coin asleep in a nightcap">
+  <img src="docs/assets/logo.png" width="260" alt="The sleepy token: an orange coin asleep in a nightcap">
 </p>
 
 <h1 align="center">sleepytoken</h1>
 
 <p align="center"><b>You sleep. Your agents don't.</b><br>
-Your usage window resets at 3am with 40% still unused. sleepytoken spends it: before you go to bed it reads your own notes and agent sessions,<br>
-picks the ideas you never got to, and every coding agent you have works on them until its limit runs out. It never asks you a question.</p>
+Your AI usage resets at 3am with 40% still unused. sleepytoken spends it. It reads your notes and agent sessions, picks the ideas you never got to, and your coding agents build them overnight. No questions asked.</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/macOS%20·%20Linux%20·%20Windows-native-2563EB" alt="Native binaries for macOS, Linux and Windows">
