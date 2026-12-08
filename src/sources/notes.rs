@@ -144,3 +144,46 @@ pub fn bear() -> Option<(Vec<Item>, usize)> {
     }
     Some((items, rows.len()))
 }
+
+pub fn apple_notes() -> Option<(Vec<Item>, usize)> {
+    if !cfg!(target_os = "macos") || util::which("osascript").is_none() {
+        return None;
+    }
+    let script = r#"const app = Application("Notes");
+const cutoff = new Date(Date.now() - 120 * 86400000);
+const out = [];
+for (const n of app.notes()) {
+  if (out.length >= 150) break;
+  const m = n.modificationDate();
+  if (m < cutoff) continue;
+  out.push({ t: n.name(), b: n.plaintext().slice(0, 6000), m: m.toISOString() });
+}
+JSON.stringify(out);"#;
+    let out = util::run_capture(
+        Command::new("osascript").args(["-l", "JavaScript", "-e", script]),
+        Duration::from_secs(90),
+    )?;
+    if !out.ok {
+        return None;
+    }
+    let rows: Vec<Value> = serde_json::from_str(out.stdout.trim()).ok()?;
+    let mut items = Vec::new();
+    for row in &rows {
+        let title = row.get("t").and_then(Value::as_str).unwrap_or("untitled");
+        let body = row.get("b").and_then(Value::as_str).unwrap_or("");
+        let when = row
+            .get("m")
+            .and_then(Value::as_str)
+            .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
+            .map(|d| d.with_timezone(&Local))
+            .unwrap_or_else(Local::now);
+        items.extend(lines_with_ideas(
+            body,
+            "Apple Notes",
+            &format!("Apple Notes: {title}"),
+            when,
+            None,
+        ));
+    }
+    Some((items, rows.len()))
+}
