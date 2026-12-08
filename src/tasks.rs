@@ -229,3 +229,73 @@ fn unique_slug(base: &str, taken: &[Task]) -> String {
     }
     slug
 }
+
+pub fn prepare(task: &mut Task, date: &str) -> anyhow::Result<()> {
+    if let (true, Some(repo)) = (task.kind == "fix", task.repo.clone()) {
+        let branch = format!("sleepytoken/{date}-{}", task.slug);
+        let out = util::run_capture(
+            Command::new("git")
+                .arg("-C")
+                .arg(&repo)
+                .args(["worktree", "add", "-b", &branch])
+                .arg(&task.dir)
+                .arg("HEAD"),
+            Duration::from_secs(60),
+        );
+        if out.is_some_and(|o| o.ok) && task.dir.is_dir() {
+            task.branch = Some(branch);
+        } else {
+            task.kind = "build".into();
+            task.repo = None;
+        }
+    }
+    std::fs::create_dir_all(&task.dir)?;
+    if task.dir.join("DONE.md").is_file()
+        && task.branch.is_none()
+        && task.dir.join("TASK.md").is_file()
+    {
+        std::fs::rename(task.dir.join("DONE.md"), task.dir.join("DONE.previous.md"))?;
+    }
+    if !task.dir.join("TASK.md").is_file() {
+        std::fs::write(task.dir.join("TASK.md"), task_md(task))?;
+    }
+    if task.branch.is_some() {
+        let exclude = task.dir.join(".git");
+        if exclude.is_file() {
+            let info = git_dir(&task.dir).map(|g| g.join("info/exclude"));
+            if let Some(info) = info {
+                let _ = std::fs::create_dir_all(info.parent().unwrap_or(Path::new(".")));
+                let mut text = std::fs::read_to_string(&info).unwrap_or_default();
+                for name in [
+                    "TASK.md",
+                    "GRILL.md",
+                    "SPEC.md",
+                    "NOTES.md",
+                    "DONE.md",
+                    ".sleepytoken/",
+                ] {
+                    if !text.lines().any(|l| l == name) {
+                        text.push_str(name);
+                        text.push('\n');
+                    }
+                }
+                let _ = std::fs::write(info, text);
+            }
+        }
+    }
+    std::fs::create_dir_all(task.dir.join(".sleepytoken"))?;
+    if task.branch.is_none() && !task.dir.join(".git").exists() && util::which("git").is_some() {
+        let ok = util::run_capture(
+            Command::new("git")
+                .arg("-C")
+                .arg(&task.dir)
+                .args(["init", "-q"]),
+            Duration::from_secs(20),
+        )
+        .is_some_and(|o| o.ok);
+        if ok {
+            let _ = std::fs::write(task.dir.join(".git/info/exclude"), ".sleepytoken/\n");
+        }
+    }
+    Ok(())
+}
