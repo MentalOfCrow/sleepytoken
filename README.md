@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/logo.png" width="260" alt="The sleepy token: an orange coin asleep in a nightcap">
+  <img src="docs/assets/logo.png" width="300" alt="The sleepy token: an orange coin asleep in a nightcap">
 </p>
 
 <h1 align="center">sleepytoken</h1>
