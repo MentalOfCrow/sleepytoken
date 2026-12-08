@@ -57,3 +57,29 @@ Write every round, questions and answers, to GRILL.md. Then write SPEC.md: the g
 {RULES}"
     )
 }
+
+pub fn build(kind: &str, continuing: bool) -> String {
+    let resume = if continuing {
+        "Another agent already worked on this and stopped (usually at its usage limit). Read NOTES.md first and continue from where it stopped; do not start over.\n\n"
+    } else {
+        ""
+    };
+    let work = match kind {
+        "research" => {
+            "Do the research SPEC.md describes. Read primary sources, and cite every claim with a link. Write the result to REPORT.md: the answer first, then the evidence, then open questions."
+        }
+        "fix" => {
+            "Make the change SPEC.md describes in this repository (this folder is a git worktree on its own branch). Follow the repository's own conventions and run its checks. You may commit to this branch; never push."
+        }
+        _ => {
+            "Build what SPEC.md describes in this folder. Prefer something small that really works over something large that does not."
+        }
+    };
+    format!(
+        "{resume}Read TASK.md and SPEC.md. {work}
+
+After each milestone, update NOTES.md with what is done, what is next and any open problem, so another agent could take over at any moment. Check that it works: build it, run the tests, or run it. When the task is complete, write DONE.md: what was made, how to try it in one or two commands, what was checked and how, and what is left.
+
+{RULES}"
+    )
+}
