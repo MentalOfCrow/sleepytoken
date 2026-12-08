@@ -1,0 +1,32 @@
+[package]
+name = "sleepytoken"
+version = "0.1.0"
+edition = "2024"
+description = "Spend the tokens you would waste. While you sleep, every coding agent you have works through the ideas in your own notes and sessions, until each usage limit runs out."
+license = "MIT"
+readme = "README.md"
+rust-version = "1.97"
+keywords = ["claude-code", "codex", "agents", "tokens", "autonomous"]
+categories = ["command-line-utilities", "development-tools"]
+repository = "https://github.com/erkamyaman/sleepytoken"
+exclude = ["npm/", ".github/", "scripts/", "docs/"]
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+ctrlc = "3"
+clap = { version = "4", features = ["derive"] }
+dirs = "6"
+regex = "1"
+ruzstd = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.9"
+walkdir = "2"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
+strip = true
