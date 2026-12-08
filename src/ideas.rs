@@ -44,3 +44,23 @@ fn medium() -> &'static Regex {
             .expect("marker regex")
     })
 }
+
+pub fn starts_like_idea(line: &str) -> bool {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| {
+        Regex::new(
+            r"(?i)^(?:[-*]\s+)?(?:\*\*|__)?(?:todo|idea|ideas|next|next steps?|later|someday|follow[- ]?ups?|backlog|not done|wishlist|open questions?|fikir)\b\s*(?:\*\*|__)?\s*[:\-–]",
+        )
+        .expect("prefix regex")
+    })
+    .is_match(line)
+}
+
+pub fn idea_heading(heading: &str) -> bool {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| {
+        Regex::new(r"(?i)\b(ideas?|todo|to do|next steps?|later|someday|backlog|wishlist|follow[- ]?ups?|not done|open questions?|roadmap|plans?)\b")
+            .expect("heading regex")
+    })
+    .is_match(heading)
+}
