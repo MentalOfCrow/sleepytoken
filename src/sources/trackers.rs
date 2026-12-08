@@ -74,3 +74,56 @@ pub fn github(repos: &[PathBuf]) -> Option<Vec<Item>> {
     }
     Some(items)
 }
+
+fn curl_json(url: &str, headers: &[String], body: Option<&Value>) -> Option<Value> {
+    util::which("curl")?;
+    let dir = tempfile_dir()?;
+    let header_file = dir.join("headers");
+    write_private(&header_file, &headers.join("\n"))?;
+    let mut cmd = Command::new("curl");
+    cmd.args(["-sS", "--max-time", "25", "-H"])
+        .arg(format!("@{}", header_file.display()));
+    if let Some(b) = body {
+        let body_file = dir.join("body");
+        write_private(&body_file, &b.to_string())?;
+        cmd.args([
+            "-X",
+            "POST",
+            "-H",
+            "Content-Type: application/json",
+            "--data",
+        ])
+        .arg(format!("@{}", body_file.display()));
+    }
+    cmd.arg(url);
+    let out = util::run_capture(&mut cmd, Duration::from_secs(30));
+    let _ = std::fs::remove_dir_all(&dir);
+    serde_json::from_str(&out?.stdout).ok()
+}
+
+fn tempfile_dir() -> Option<PathBuf> {
+    let dir = std::env::temp_dir().join(format!(
+        "sleepytoken-{}-{}",
+        std::process::id(),
+        rand_suffix()
+    ));
+    std::fs::create_dir_all(&dir).ok()?;
+    Some(dir)
+}
+
+fn rand_suffix() -> u128 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0)
+}
+
+fn write_private(path: &PathBuf, text: &str) -> Option<()> {
+    std::fs::write(path, text).ok()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)).ok()?;
+    }
+    Some(())
+}
