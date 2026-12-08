@@ -307,3 +307,74 @@ pub fn strip_tagged_blocks(text: &str) -> String {
     out.push_str(rest);
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn strips_reminders_but_keeps_comparisons() {
+        let t = "<system-reminder>\nnoise\n</system-reminder>build a thing where a < b";
+        assert_eq!(strip_tagged_blocks(t), "build a thing where a < b");
+        assert_eq!(
+            strip_tagged_blocks("<command-name>/clear</command-name>"),
+            ""
+        );
+    }
+
+    fn write(dir: &Path, name: &str, body: &str) -> PathBuf {
+        let p = dir.join(name);
+        std::fs::write(&p, body).unwrap();
+        p
+    }
+
+    #[test]
+    fn reads_claude_jsonl() {
+        let dir = tempfile::tempdir().unwrap();
+        let body = [
+            r#"{"type":"user","cwd":"/tmp/x","message":{"role":"user","content":"<system-reminder>skip</system-reminder>I want to build a token tracker someday"}}"#,
+            r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Sure, here is a plan for the tracker."}]}}"#,
+            r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"ignored tool output here"}]}}"#,
+            r#"{"type":"user","isSidechain":true,"message":{"role":"user","content":"sidechain prompt that is long"}}"#,
+        ]
+        .join("\n");
+        let scripted = format!(
+            "{body}\n{}",
+            r#"{"type":"user","entrypoint":"sdk-cli","message":{"role":"user","content":"x"}}"#
+        );
+        assert!(read_file(&write(dir.path(), "b.jsonl", &scripted)).is_none());
+        let s = read_file(&write(dir.path(), "a.jsonl", &body)).unwrap();
+        assert_eq!(s.users, ["I want to build a token tracker someday"]);
+        assert_eq!(
+            s.last_assistant.as_deref(),
+            Some("Sure, here is a plan for the tracker.")
+        );
+        assert_eq!(s.cwd.as_deref(), Some(Path::new("/tmp/x")));
+    }
+
+    #[test]
+    fn reads_codex_rollout() {
+        let dir = tempfile::tempdir().unwrap();
+        let body = [
+            r#"{"type":"session_meta","payload":{"cwd":"/tmp/y","id":"1"}}"#,
+            r#"{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<environment_context>x</environment_context>"}]}}"#,
+            r#"{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"research how other agents report usage limits"}]}}"#,
+        ]
+        .join("\n");
+        let s = read_file(&write(dir.path(), "r.jsonl", &body)).unwrap();
+        assert_eq!(s.users, ["research how other agents report usage limits"]);
+        assert_eq!(s.cwd.as_deref(), Some(Path::new("/tmp/y")));
+    }
+
+    #[test]
+    fn reads_gemini_chat_json() {
+        let dir = tempfile::tempdir().unwrap();
+        let body = r#"{"sessionId":"s","messages":[{"type":"user","content":"make a small landing page for my app"},{"type":"gemini","content":"Done, created index.html."}]}"#;
+        let s = read_file(&write(dir.path(), "c.json", body)).unwrap();
+        assert_eq!(s.users, ["make a small landing page for my app"]);
+        assert_eq!(
+            s.last_assistant.as_deref(),
+            Some("Done, created index.html.")
+        );
+    }
+}
