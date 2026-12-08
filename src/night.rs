@@ -59,3 +59,36 @@ fn refresh_report(shared: &Mutex<Shared>, night: &Path) {
     save(night, &s.tasks);
     let _ = report::write(night, &s.tasks, &s.agents, s.start, Local::now());
 }
+
+const PREFERENCE: &[&str] = &["claude", "codex", "gemini", "cursor", "copilot", "grok"];
+
+pub fn usage_line(agent: &Agent, usage: &Usage) -> String {
+    let now = Local::now();
+    if let Some(until) = usage.blocked_until.filter(|u| *u > now) {
+        return format!(
+            "{} {}",
+            ui::bar(Some(0.0), 12),
+            ui::moon(&format!("at its limit until {}", until.format("%H:%M")))
+        );
+    }
+    match usage.left_percent {
+        Some(left) => {
+            let mut s = format!("{} {:>3.0}% left", ui::bar(Some(left), 12), left);
+            if let Some(r) = usage.resets_at {
+                s.push_str(&ui::dim(&format!(" · resets {}", r.format("%H:%M"))));
+            }
+            if let Some(w) = usage.weekly_left_percent {
+                s.push_str(&ui::dim(&format!(" · week {w:.0}% left")));
+            }
+            s
+        }
+        None => format!(
+            "{} {}",
+            ui::dim("············"),
+            ui::dim(&format!(
+                "no usage report · runs until {} says stop",
+                agent.name
+            ))
+        ),
+    }
+}
