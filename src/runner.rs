@@ -26,3 +26,86 @@ pub enum Outcome {
     Failed(String),
     Timeout,
 }
+
+pub fn invoke(
+    agent: &Agent,
+    matcher: &Matcher,
+    prompt: &str,
+    cwd: &Path,
+    log: &Path,
+    deadline: DateTime<Local>,
+    tick: &mut dyn FnMut(),
+) -> Outcome {
+    let argv = agent.argv(prompt);
+    let Some((bin, args)) = argv.split_first() else {
+        return Outcome::Failed("empty command".into());
+    };
+    let start_len = std::fs::metadata(log).map(|m| m.len()).unwrap_or(0);
+    let Ok(file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log)
+    else {
+        return Outcome::Failed(format!("cannot write {}", log.display()));
+    };
+    let Ok(err_file) = file.try_clone() else {
+        return Outcome::Failed("cannot clone log handle".into());
+    };
+    let mut cmd = Command::new(bin);
+    cmd.args(args)
+        .current_dir(cwd)
+        .env("SLEEPYTOKEN", "1")
+        .env("CI", "1")
+        .stdin(Stdio::null())
+        .stdout(Stdio::from(file))
+        .stderr(Stdio::from(err_file));
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
+    }
+    let mut child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => return Outcome::Failed(format!("could not start {bin}: {e}")),
+    };
+    let mut last_tick = std::time::Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break Some(status),
+            Ok(None) if Local::now() < deadline && !stopped() => {
+                std::thread::sleep(Duration::from_millis(500));
+                if last_tick.elapsed() >= Duration::from_secs(30) {
+                    last_tick = std::time::Instant::now();
+                    tick();
+                }
+            }
+            _ => {
+                stop(&mut child);
+                break None;
+            }
+        }
+    };
+    let end_len = std::fs::metadata(log).map(|m| m.len()).unwrap_or(start_len);
+    let written = end_len.saturating_sub(start_len);
+    let tail = util::read_tail(log, written.min(8192));
+    let Some(status) = status else {
+        return Outcome::Timeout;
+    };
+    if matcher.hit(&tail, status.success(), written) {
+        return Outcome::Limit(limits::parse_reset(&tail, Local::now()));
+    }
+    if status.success() {
+        Outcome::Ok
+    } else {
+        let last = tail
+            .lines()
+            .rev()
+            .find(|l| !l.trim().is_empty())
+            .unwrap_or("");
+        Outcome::Failed(format!(
+            "exit {}: {}",
+            status.code().unwrap_or(-1),
+            util::cut(last, 120)
+        ))
+    }
+}
