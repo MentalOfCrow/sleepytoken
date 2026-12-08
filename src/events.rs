@@ -52,3 +52,90 @@ impl Log {
         show(&event);
     }
 }
+
+pub fn read(path: &Path) -> Vec<Event> {
+    std::fs::read_to_string(path)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|l| serde_json::from_str(l).ok())
+        .collect()
+}
+
+fn who(agent: &str) -> String {
+    ui::bold(&format!("{agent:<8}"))
+}
+
+pub fn show(e: &Event) {
+    let plain = ui::shown(&e.msg);
+    let e = &Event {
+        msg: plain,
+        ..e.clone()
+    };
+    let at = ui::dim(&e.t.format("%H:%M").to_string());
+    let task = ui::bold(&e.task);
+    match e.kind.as_str() {
+        "start" => {
+            ui::banner(env!("CARGO_PKG_VERSION"));
+            println!("{}", ui::dim(&e.msg));
+        }
+        "agent" => println!("  {} {}", who(&e.agent), e.msg),
+        "mined" => ui::step(&e.msg),
+        "picked" => println!("{} {} {}", ui::green("✓ picked"), task, ui::dim(&e.msg)),
+        "note" => ui::step(&e.msg),
+        "phase" => println!(
+            "{at} {} {} {}",
+            who(&e.agent),
+            ui::blue(&format!("▸ {}", e.msg)),
+            task
+        ),
+        "made" => println!(
+            "{at} {} {} {}",
+            who(&e.agent),
+            ui::green(&format!("✓ {}", e.msg)),
+            task
+        ),
+        "limit" => println!(
+            "{at} {} {} {}",
+            who(&e.agent),
+            ui::moon("☾ hit its limit"),
+            ui::dim(&format!("· {}", e.msg))
+        ),
+        "handoff" => println!(
+            "{at} {} {} {}",
+            who(&e.agent),
+            ui::amber("→ takes over"),
+            task
+        ),
+        "back" => println!(
+            "{at} {} {}",
+            who(&e.agent),
+            ui::amber(&format!("☀ {}", e.msg))
+        ),
+        "saved" => println!(
+            "{at} {} {} {} {}",
+            who(&e.agent),
+            ui::blue("⤓ saved"),
+            task,
+            ui::dim(&format!("· {}", e.msg))
+        ),
+        "done" => println!("{at} {} {} {}", who(&e.agent), ui::green("✓ DONE"), task),
+        "fail" => println!(
+            "{at} {} {} {} {}",
+            who(&e.agent),
+            ui::red("✗"),
+            task,
+            ui::dim(&e.msg)
+        ),
+        "retire" => println!(
+            "{at} {} {}",
+            who(&e.agent),
+            ui::red(&format!("✗ {}", e.msg))
+        ),
+        "idle" => println!("{at} {} {}", who(&e.agent), ui::dim(&e.msg)),
+        "end" => {
+            println!();
+            println!("{} {}", ui::moon("☀ good morning"), e.msg);
+        }
+        _ => println!("{at} {}", e.msg),
+    }
+}
