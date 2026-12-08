@@ -1,4 +1,8 @@
-<h1 align="center">☾ sleepytoken</h1>
+<p align="center">
+  <img src="docs/assets/logo.png" width="220" height="220" alt="The sleepy token: an orange coin asleep in a nightcap">
+</p>
+
+<h1 align="center">sleepytoken</h1>
 
 <p align="center"><b>You sleep. Your agents don't.</b><br>
 Your usage window resets at 3am with 40% still unused. sleepytoken spends it: before you go to bed it reads your own notes and agent sessions,<br>
@@ -7,8 +11,8 @@ picks the ideas you never got to, and every coding agent you have works on them 
 <p align="center">
   <img src="https://img.shields.io/badge/macOS%20·%20Linux%20·%20Windows-native-2563EB" alt="Native binaries for macOS, Linux and Windows">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-555" alt="MIT license"></a>
-  <a href="https://crates.io/crates/sleepytoken"><img src="https://img.shields.io/crates/v/sleepytoken?color=8B5CF6&label=crates.io" alt="crates.io version"></a>
-  <a href="https://www.npmjs.com/package/sleepytoken"><img src="https://img.shields.io/npm/v/sleepytoken?color=8B5CF6&label=npm" alt="npm version"></a>
+  <a href="https://crates.io/crates/sleepytoken"><img src="https://img.shields.io/crates/v/sleepytoken?color=E4703E&label=crates.io" alt="crates.io version"></a>
+  <a href="https://www.npmjs.com/package/sleepytoken"><img src="https://img.shields.io/npm/v/sleepytoken?color=E4703E&label=npm" alt="npm version"></a>
   <a href="https://github.com/erkamyaman/sleepytoken"><img src="https://img.shields.io/github/stars/erkamyaman/sleepytoken?style=social" alt="GitHub stars"></a>
 </p>
 
@@ -53,7 +57,7 @@ each result is.
 A night looks like this (example):
 
 ```text
-☾ sleepytoken v0.1.0
+☾ sleepytoken v1.0.0
 until Wed 07:30 · results in ~/sleepytoken/2026-12-08
   claude   ············ no usage report · runs until claude says stop
   codex    ███████░░░░░  56% left · resets 01:40 · week 93% left
@@ -73,13 +77,6 @@ until Wed 07:30 · results in ~/sleepytoken/2026-12-08
 
 ☀ good morning 2 done, 1 in progress, 14 runs, 3 limits hit · ~/sleepytoken/2026-12-08/REPORT.md
 ```
-
-> [!WARNING]
-> sleepytoken runs coding agents unattended, with permission to edit files and run commands in the
-> folder of each task. It tells them never to push, publish, deploy, send messages or spend money,
-> blocks `git push` and publishing where the agent supports it, and keeps each task in its own folder
-> or git worktree. That is a fence, not a sandbox: run it on a machine where an agent with shell
-> access is acceptable, and read your provider's terms on automated use of a subscription.
 
 ## Quick start
 
