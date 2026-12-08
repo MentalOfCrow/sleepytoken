@@ -92,3 +92,30 @@ pub fn usage_line(agent: &Agent, usage: &Usage) -> String {
         ),
     }
 }
+
+fn night_dir(out: &Path, date: &str) -> PathBuf {
+    let mut dir = out.join(date);
+    let mut n = 2;
+    while dir.join("events.jsonl").exists() {
+        dir = out.join(format!("{date}-{n}"));
+        n += 1;
+    }
+    dir
+}
+
+fn keep_awake() {
+    if cfg!(target_os = "macos") && util::which("caffeinate").is_some() {
+        let _ = Command::new("caffeinate")
+            .args(["-i", "-w", &std::process::id().to_string()])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+    }
+}
+
+fn sleep_until(when: DateTime<Local>) {
+    while Local::now() < when && !runner::stopped() {
+        std::thread::sleep(Duration::from_secs(1));
+    }
+}
