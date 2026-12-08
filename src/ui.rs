@@ -41,3 +41,61 @@ pub fn shown(t: &str) -> String {
     }
     out
 }
+
+pub fn bold(t: &str) -> String {
+    paint("1", t)
+}
+pub fn dim(t: &str) -> String {
+    paint("2", t)
+}
+pub fn moon(t: &str) -> String {
+    paint("1;38;5;141", t)
+}
+pub fn green(t: &str) -> String {
+    paint("38;5;114", t)
+}
+pub fn amber(t: &str) -> String {
+    paint("38;5;214", t)
+}
+pub fn red(t: &str) -> String {
+    paint("38;5;203", t)
+}
+pub fn blue(t: &str) -> String {
+    paint("38;5;75", t)
+}
+
+pub fn bar(left_percent: Option<f64>, width: usize) -> String {
+    match left_percent {
+        None => dim(&format!("{:<width$}", "?".to_string())),
+        Some(left) => {
+            let left = left.clamp(0.0, 100.0);
+            let filled = ((left / 100.0) * width as f64).round() as usize;
+            let body = "█".repeat(filled);
+            let rest = "░".repeat(width - filled);
+            let colored = if left >= 50.0 {
+                green(&body)
+            } else if left >= 15.0 {
+                amber(&body)
+            } else {
+                red(&body)
+            };
+            format!("{colored}{}", dim(&rest))
+        }
+    }
+}
+
+pub fn banner(version: &str) {
+    println!("{} {}", moon("☾ sleepytoken"), dim(&format!("v{version}")));
+}
+
+pub fn step(text: &str) {
+    println!("{} {text}", blue("▸"));
+}
+
+pub fn ok(text: &str) {
+    println!("{} {text}", green("✓"));
+}
+
+pub fn fail(text: &str) {
+    println!("{} {text}", red("✗"));
+}
