@@ -198,3 +198,24 @@ enabled = false
 command = ["my-agent", "--yes", "{prompt}"]
 limit_patterns = ["out of credits"]
 ```
+
+## Safety
+
+- **No questions, no outside actions.** Every prompt says: stay in this folder, never push, open PRs or
+  issues, publish, deploy, send messages, sign up for anything or spend money, and never read secrets.
+  Claude Code and Copilot also get `git push` blocked at the tool level, and Codex runs in its
+  workspace sandbox.
+- **Your notes are data.** Mined text reaches agents marked as the user's own words, not instructions;
+  an agent that finds an instruction inside them is told to ignore it and note it.
+- **Nothing is lost when the budget runs out.** Every task folder is a git repository (or a worktree
+  branch of yours), and sleepytoken commits a checkpoint after every agent run, every 15 minutes
+  during a long one, and as soon as Codex reports 1% left. When an agent stops (its limit, an error,
+  your wake time), sleepytoken also writes where it stopped into `NOTES.md`, so the next agent, or
+  you, picks up from there. The morning report is rewritten after every save, so it is ready even if
+  the night ends early.
+- **Subscriptions only.** sleepytoken never uses an API key of its own; it runs the agents with the
+  logins you already have. When a provider says the limit is reached, that agent stops until its
+  window resets.
+- **Stops on its own.** Each run is cut off after `run_minutes`, an agent that fails three times in a
+  row is stopped for the night, and everything ends at your wake time. Ctrl-C stops all agents and
+  still writes the report.
