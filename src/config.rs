@@ -75,3 +75,32 @@ impl Config {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_full_config() {
+        let cfg: Config = toml::from_str(
+            r#"
+wake = "07:30"
+max_tasks = 4
+[sources]
+only = ["markdown"]
+markdown = ["~/notes"]
+[agents.claude]
+enabled = false
+[agents.mine]
+command = ["my-agent", "--prompt", "{prompt}"]
+limit_patterns = ["out of juice"]
+"#,
+        )
+        .unwrap();
+        assert_eq!(cfg.wake.as_deref(), Some("07:30"));
+        assert!(cfg.source_on("markdown"));
+        assert!(!cfg.source_on("claude"));
+        assert_eq!(cfg.agents["claude"].enabled, Some(false));
+        assert_eq!(cfg.agents["mine"].command.as_ref().unwrap()[0], "my-agent");
+    }
+}
