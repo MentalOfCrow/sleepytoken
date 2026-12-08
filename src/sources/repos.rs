@@ -98,3 +98,54 @@ fn mine(repo: &Path, days: u32) -> bool {
     )
     .is_some_and(|o| o.ok && !o.stdout.trim().is_empty())
 }
+
+pub fn todos(repos: &[PathBuf], days: u32) -> Vec<Item> {
+    let mut items = Vec::new();
+    for repo in repos.iter().filter(|r| active(r, days) && mine(r, days)) {
+        let Some(out) = util::run_capture(
+            Command::new("git").arg("-C").arg(repo).args([
+                "grep",
+                "-n",
+                "-I",
+                "-E",
+                "--max-count=3",
+                "(TODO|FIXME)[:(]",
+            ]),
+            Duration::from_secs(15),
+        ) else {
+            continue;
+        };
+        let when = util::mtime(&repo.join(".git/index")).unwrap_or_else(Local::now);
+        for line in out.stdout.lines().take(15) {
+            let mut parts = line.splitn(3, ':');
+            let (Some(file), Some(num), Some(text)) = (parts.next(), parts.next(), parts.next())
+            else {
+                continue;
+            };
+            if file.contains("node_modules")
+                || file.contains("vendor/")
+                || file.ends_with(".min.js")
+            {
+                continue;
+            }
+            let text = text.trim();
+            let words = text
+                .trim_start_matches(['/', '#', '*', '-', ' ', '<', '!'])
+                .split_whitespace()
+                .count();
+            if words < 5 {
+                continue;
+            }
+            items.push(Item {
+                source: "TODO comment".into(),
+                location: format!("{}:{num}", util::tilde(&repo.join(file))),
+                text: util::cut(text, 300),
+                when,
+                repo: Some(repo.clone()),
+                weight: 0.8,
+                ended_with: None,
+            });
+        }
+    }
+    items
+}
