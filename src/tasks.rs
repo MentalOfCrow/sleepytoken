@@ -388,3 +388,57 @@ fn task_md(task: &Task) -> String {
     }
     s
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_picks_inside_prose() {
+        let out = "Sure! Here you go:\n```json\n[{\"title\":\"Grok adapter\",\"kind\":\"build\",\"why\":\"came up 3 times\",\"brief\":\"x\",\"candidates\":[1,\"2\"]}]\n```\nnote [1]";
+        let picks = parse_picks(out);
+        assert_eq!(picks.len(), 1);
+        assert_eq!(picks[0].title, "Grok adapter");
+        assert_eq!(picks[0].candidates.len(), 2);
+        assert!(parse_picks("no json here").is_empty());
+    }
+
+    #[test]
+    fn checkpoints_commit_new_work_and_notes_say_where_it_stopped() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut task = pinned("make a thing", "", tmp.path(), &[]);
+        prepare(&mut task, "2026-12-08").unwrap();
+        std::fs::write(task.dir.join("main.rs"), "fn main() {}\n").unwrap();
+        std::fs::write(task.dir.join(".sleepytoken/01.log"), "log").unwrap();
+        let stat = checkpoint(&task.dir, "sleepytoken: test").unwrap();
+        assert!(stat.contains("2 files changed"), "{stat}");
+        assert_eq!(checkpoint(&task.dir, "again"), None);
+        note_stop(
+            &task.dir,
+            "claude",
+            "it hit its usage limit",
+            "writing tests",
+        );
+        let notes = std::fs::read_to_string(task.dir.join("NOTES.md")).unwrap();
+        assert!(notes.contains("claude stopped: it hit its usage limit"));
+        assert!(notes.contains("committed"));
+    }
+
+    #[test]
+    fn fix_without_known_repo_becomes_build() {
+        let night = Path::new("/tmp/night");
+        let pick = Pick {
+            title: "Fix it".into(),
+            kind: Some("fix".into()),
+            repo: Some("/etc".into()),
+            why: None,
+            brief: None,
+            candidates: vec![],
+        };
+        let t = from_pick(&pick, &[], night, &[]);
+        assert_eq!(t.kind, "build");
+        assert!(t.repo.is_none());
+        let t2 = from_pick(&pick, &[], night, std::slice::from_ref(&t));
+        assert_eq!(t2.slug, "fix-it-2");
+    }
+}
