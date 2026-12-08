@@ -186,3 +186,20 @@ pub fn lines_with_ideas(
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn picks_unchecked_boxes_and_marker_lines() {
+        let body = "# Plans\n- [ ] Write a Grok adapter for the night runner\n- [x] done thing that is long\nplain line we should do later in prose\nIdea: a menu bar app that shows tokens left\n```\n// TODO inside code is skipped\n```\n## Next steps\n- record the demo gif at night\n";
+        let items = lines_with_ideas(body, "markdown", "notes.md", Local::now(), None);
+        assert_eq!(items.len(), 3);
+        assert!(items[2].text.contains("demo gif"));
+        assert!(items[0].text.contains("Grok adapter"));
+        assert!(items[0].text.contains("under \"Plans\""));
+        assert_eq!(items[0].location, "notes.md:2");
+        assert!(items[1].text.contains("menu bar"));
+    }
+}
