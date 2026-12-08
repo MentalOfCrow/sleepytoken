@@ -441,3 +441,29 @@ fn pick(
         other => Err(other),
     }
 }
+
+fn save(night: &Path, tasks: &[Task]) {
+    if let Ok(text) = serde_json::to_string_pretty(tasks) {
+        let _ = std::fs::write(night.join("tasks.json"), text);
+    }
+}
+
+fn choose(tasks: &[Task], me: &str, others_ready: bool) -> Option<usize> {
+    let open = |t: &&Task| {
+        t.status == Status::Pending && !(others_ready && t.limited_by.iter().any(|a| a == me))
+    };
+    let mine = tasks
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| open(t) && t.last_agent.as_deref() == Some(me))
+        .map(|(i, _)| i)
+        .next();
+    mine.or_else(|| {
+        tasks
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| open(t))
+            .min_by_key(|(_, t)| t.runs)
+            .map(|(i, _)| i)
+    })
+}
