@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
@@ -41,6 +41,11 @@ fn note_dirs(cfg: &Config) -> Vec<PathBuf> {
         .collect();
     if cfg.sources.markdown.is_empty() {
         dirs.extend(DEFAULT_DIRS.iter().map(|d| util::expand(d)));
+        if let Some(config_dir) = dirs::config_dir() {
+            dirs.extend(obsidian_vault_dirs(
+                &config_dir.join("obsidian/obsidian.json"),
+            ));
+        }
         if let Ok(projects) = std::fs::read_dir(util::home().join(".claude/projects")) {
             for p in projects.flatten() {
                 dirs.push(p.path().join("memory"));
@@ -48,7 +53,29 @@ fn note_dirs(cfg: &Config) -> Vec<PathBuf> {
         }
     }
     dirs.retain(|d| d.is_dir());
+    dirs.sort();
+    dirs.dedup();
     dirs
+}
+
+fn obsidian_vault_dirs(registry: &Path) -> Vec<PathBuf> {
+    if !registry.is_file() {
+        return Vec::new();
+    }
+    let Some(config) = util::read_text(registry, 2 * 1024 * 1024)
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+    else {
+        return Vec::new();
+    };
+    let Some(vaults) = config.get("vaults").and_then(Value::as_object) else {
+        return Vec::new();
+    };
+    vaults
+        .values()
+        .filter_map(|vault| vault.get("path").and_then(Value::as_str))
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .collect()
 }
 
 pub fn markdown(cfg: &Config, repos: &[PathBuf]) -> (Vec<Item>, usize) {
