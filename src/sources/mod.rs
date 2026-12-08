@@ -113,3 +113,76 @@ pub fn git_root(start: &Path) -> Option<PathBuf> {
     }
     None
 }
+
+pub fn lines_with_ideas(
+    body: &str,
+    source: &str,
+    location: &str,
+    when: DateTime<Local>,
+    repo: Option<PathBuf>,
+) -> Vec<Item> {
+    let mut out = Vec::new();
+    let lines: Vec<&str> = body.lines().collect();
+    let mut heading = String::new();
+    let mut in_code = false;
+    for (i, raw) in lines.iter().enumerate() {
+        let line = raw.trim();
+        if line.starts_with("```") {
+            in_code = !in_code;
+            continue;
+        }
+        if in_code || line.is_empty() {
+            continue;
+        }
+        if let Some(h) = line.strip_prefix('#') {
+            heading = h.trim_start_matches('#').trim().to_string();
+            continue;
+        }
+        let unchecked = line
+            .strip_prefix("- [ ]")
+            .or_else(|| line.strip_prefix("* [ ]"))
+            .map(str::trim);
+        let checked = ["- [x]", "- [X]", "* [x]", "* [X]"]
+            .iter()
+            .any(|p| line.starts_with(p));
+        let list_item = !checked && (line.starts_with("- ") || line.starts_with("* "));
+        let weight = match unchecked {
+            Some(rest) if rest.len() >= 8 => 3.0,
+            Some(_) => 0.0,
+            None if ideas::starts_like_idea(line) => 2.5,
+            None if list_item && ideas::idea_heading(&heading) && line.len() >= 12 => 2.5,
+            None => 0.0,
+        };
+        if weight < 1.0 {
+            continue;
+        }
+        let mut text = String::new();
+        if !heading.is_empty() {
+            text.push_str(&format!("(under \"{heading}\") "));
+        }
+        text.push_str(unchecked.unwrap_or(line));
+        for next in lines.iter().skip(i + 1).take(2) {
+            let next = next.trim();
+            if next.is_empty()
+                || next.starts_with('#')
+                || next.starts_with("- ")
+                || next.starts_with("* ")
+                || ideas::starts_like_idea(next)
+            {
+                break;
+            }
+            text.push(' ');
+            text.push_str(next);
+        }
+        out.push(Item {
+            source: source.to_string(),
+            location: format!("{location}:{}", i + 1),
+            text: crate::util::cut(&text, 500),
+            when,
+            repo: repo.clone(),
+            weight,
+            ended_with: None,
+        });
+    }
+    out
+}
