@@ -64,3 +64,9 @@ pub fn idea_heading(heading: &str) -> bool {
     })
     .is_match(heading)
 }
+
+pub fn marker_weight(text: &str) -> f64 {
+    let s = strong().find_iter(text).count() as f64;
+    let m = medium().find_iter(text).count() as f64;
+    (s * 2.0 + m * 0.75).min(4.0)
+}
