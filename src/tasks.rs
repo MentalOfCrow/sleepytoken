@@ -91,3 +91,65 @@ pub fn parse_picks(output: &str) -> Vec<Pick> {
     }
     Vec::new()
 }
+
+pub fn from_pick(pick: &Pick, candidates: &[Candidate], night: &Path, taken: &[Task]) -> Task {
+    let ids: Vec<usize> = pick
+        .candidates
+        .iter()
+        .filter_map(|v| {
+            v.as_u64()
+                .or_else(|| v.as_str().and_then(|s| s.parse().ok()))
+        })
+        .map(|n| n as usize)
+        .collect();
+    let used: Vec<&Candidate> = candidates.iter().filter(|c| ids.contains(&c.id)).collect();
+    let mut kind = pick.kind.clone().unwrap_or_else(|| "build".into());
+    if !matches!(kind.as_str(), "build" | "research" | "fix") {
+        kind = "build".into();
+    }
+    let repo = pick
+        .repo
+        .as_deref()
+        .filter(|r| !r.is_empty() && *r != "null")
+        .map(PathBuf::from)
+        .filter(|r| {
+            candidates
+                .iter()
+                .any(|c| c.repo.as_deref() == Some(r.as_path()))
+        })
+        .filter(|r| r.join(".git").exists());
+    if kind == "fix" && repo.is_none() {
+        kind = "build".into();
+    }
+    let mut from = Vec::new();
+    for c in &used {
+        for loc in &c.locations {
+            if !from.contains(loc) {
+                from.push(loc.clone());
+            }
+        }
+    }
+    let slug = unique_slug(&util::slug(&pick.title), taken);
+    Task {
+        dir: night.join(&slug),
+        slug,
+        title: util::cut(&pick.title, 80),
+        kind,
+        why: pick.why.clone().unwrap_or_default(),
+        brief: pick.brief.clone().unwrap_or_default(),
+        repo,
+        from,
+        branch: None,
+        status: Status::Pending,
+        agents: Vec::new(),
+        last_agent: None,
+        runs: 0,
+        failures: 0,
+        note: used
+            .iter()
+            .map(|c| format!("- \"{}\" ({})", c.text, c.locations.join(", ")))
+            .collect::<Vec<_>>()
+            .join("\n"),
+        limited_by: Vec::new(),
+    }
+}
