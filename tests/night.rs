@@ -1,5 +1,5 @@
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 const PICKS: &str = r#"[{"title":"Night demo one","kind":"build","why":"came up twice","brief":"make hello.txt","candidates":[1]},{"title":"Night demo two","kind":"research","why":"came up once","brief":"write a report","candidates":[2]}]"#;
 
@@ -219,4 +219,29 @@ fn dry_run_starts_no_agent() {
         std::fs::read_dir(&out_dir).map(|d| d.count()).unwrap_or(0),
         0
     );
+}
+
+#[test]
+fn replay_exits_successfully_when_stdout_is_closed() {
+    let (_tmp, root, config) = setup();
+    std::fs::write(
+        root.join("events.jsonl"),
+        concat!(
+            "{\"t\":\"2026-01-01T00:00:00Z\",\"kind\":\"start\",\"msg\":\"replaying\"}\n",
+            "{\"t\":\"2026-01-01T00:00:01Z\",\"kind\":\"note\",\"msg\":\"played a note\"}\n",
+            "{\"t\":\"2026-01-01T00:00:02Z\",\"kind\":\"end\",\"msg\":\"finished\"}\n",
+        ),
+    )
+    .unwrap();
+    let mut child = sleepytoken(&root, &config)
+        .args(["replay", "--seconds", "0"])
+        .arg(&root)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    drop(child.stdout.take());
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success(), "{:?}", output);
+    assert!(output.stderr.is_empty(), "{:?}", output);
 }

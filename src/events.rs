@@ -1,4 +1,4 @@
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -49,7 +49,7 @@ impl Log {
         {
             let _ = writeln!(f, "{line}");
         }
-        show(&event);
+        let _ = write_event(&mut io::stdout().lock(), &event);
     }
 }
 
@@ -65,77 +65,80 @@ fn who(agent: &str) -> String {
     ui::bold(&format!("{agent:<8}"))
 }
 
-pub fn show(e: &Event) {
-    let plain = ui::shown(&e.msg);
-    let e = &Event {
-        msg: plain,
-        ..e.clone()
-    };
+pub fn write_event(out: &mut impl Write, e: &Event) -> io::Result<()> {
+    let msg = ui::shown(&e.msg);
     let at = ui::dim(&e.t.format("%H:%M").to_string());
     let task = ui::bold(&e.task);
     match e.kind.as_str() {
         "start" => {
-            ui::banner(env!("CARGO_PKG_VERSION"));
-            println!("{}", ui::dim(&e.msg));
+            writeln!(out, "{}", ui::banner_line(env!("CARGO_PKG_VERSION")))?;
+            writeln!(out, "{}", ui::dim(&msg))
         }
-        "agent" => println!("  {} {}", who(&e.agent), e.msg),
-        "mined" => ui::step(&e.msg),
-        "picked" => println!("{} {} {}", ui::green("✓ picked"), task, ui::dim(&e.msg)),
-        "note" => ui::step(&e.msg),
-        "phase" => println!(
+        "agent" => writeln!(out, "  {} {msg}", who(&e.agent)),
+        "mined" | "note" => writeln!(out, "{} {msg}", ui::blue("▸")),
+        "picked" => writeln!(out, "{} {task} {}", ui::green("✓ picked"), ui::dim(&msg)),
+        "phase" => writeln!(
+            out,
             "{at} {} {} {}",
             who(&e.agent),
-            ui::blue(&format!("▸ {}", e.msg)),
+            ui::blue(&format!("▸ {msg}")),
             task
         ),
-        "made" => println!(
+        "made" => writeln!(
+            out,
             "{at} {} {} {}",
             who(&e.agent),
-            ui::green(&format!("✓ {}", e.msg)),
+            ui::green(&format!("✓ {msg}")),
             task
         ),
-        "limit" => println!(
+        "limit" => writeln!(
+            out,
             "{at} {} {} {}",
             who(&e.agent),
             ui::moon("☾ hit its limit"),
-            ui::dim(&format!("· {}", e.msg))
+            ui::dim(&format!("· {msg}"))
         ),
-        "handoff" => println!(
+        "handoff" => writeln!(
+            out,
             "{at} {} {} {}",
             who(&e.agent),
             ui::amber("→ takes over"),
             task
         ),
-        "back" => println!(
+        "back" => writeln!(
+            out,
             "{at} {} {}",
             who(&e.agent),
-            ui::amber(&format!("☀ {}", e.msg))
+            ui::amber(&format!("☀ {msg}"))
         ),
-        "saved" => println!(
+        "saved" => writeln!(
+            out,
             "{at} {} {} {} {}",
             who(&e.agent),
             ui::blue("⤓ saved"),
             task,
-            ui::dim(&format!("· {}", e.msg))
+            ui::dim(&format!("· {msg}"))
         ),
-        "done" => println!("{at} {} {} {}", who(&e.agent), ui::green("✓ DONE"), task),
-        "fail" => println!(
+        "done" => writeln!(out, "{at} {} {} {task}", who(&e.agent), ui::green("✓ DONE")),
+        "fail" => writeln!(
+            out,
             "{at} {} {} {} {}",
             who(&e.agent),
             ui::red("✗"),
             task,
-            ui::dim(&e.msg)
+            ui::dim(&msg)
         ),
-        "retire" => println!(
+        "retire" => writeln!(
+            out,
             "{at} {} {}",
             who(&e.agent),
-            ui::red(&format!("✗ {}", e.msg))
+            ui::red(&format!("✗ {msg}"))
         ),
-        "idle" => println!("{at} {} {}", who(&e.agent), ui::dim(&e.msg)),
+        "idle" => writeln!(out, "{at} {} {}", who(&e.agent), ui::dim(&msg)),
         "end" => {
-            println!();
-            println!("{} {}", ui::moon("☀ good morning"), e.msg);
+            writeln!(out)?;
+            writeln!(out, "{} {msg}", ui::moon("☀ good morning"))
         }
-        _ => println!("{at} {}", e.msg),
+        _ => writeln!(out, "{at} {msg}"),
     }
 }

@@ -85,11 +85,11 @@ pub fn bar(left_percent: Option<f64>, width: usize) -> String {
 }
 
 pub fn banner(version: &str) {
-    println!("{} {}", moon("☾ sleepytoken"), dim(&format!("v{version}")));
+    println!("{}", banner_line(version));
 }
 
-pub fn step(text: &str) {
-    println!("{} {text}", blue("▸"));
+pub fn banner_line(version: &str) -> String {
+    format!("{} {}", moon("☾ sleepytoken"), dim(&format!("v{version}")))
 }
 
 pub fn ok(text: &str) {
@@ -97,5 +97,5 @@ pub fn ok(text: &str) {
 }
 
 pub fn fail(text: &str) {
-    println!("{} {text}", red("✗"));
+    eprintln!("{} {text}", red("✗"));
 }

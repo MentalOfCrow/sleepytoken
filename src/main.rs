@@ -13,7 +13,7 @@ mod ui;
 mod usage;
 mod util;
 
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -273,14 +273,18 @@ fn real_main(cli: Cli) -> Result<()> {
             let span = (list.last().map(|e| e.t).unwrap_or_else(Local::now) - list[0].t)
                 .num_milliseconds()
                 .max(1) as f64;
+            let mut out = io::stdout().lock();
             for (i, e) in list.iter().enumerate() {
                 if i > 0 {
                     let gap = (e.t - list[i - 1].t).num_milliseconds().max(0) as f64;
                     let ms = (gap / span * seconds * 1000.0).clamp(90.0, 1600.0);
                     std::thread::sleep(Duration::from_millis(ms as u64));
                 }
-                events::show(e);
-                let _ = std::io::stdout().flush();
+                match events::write_event(&mut out, e).and_then(|()| out.flush()) {
+                    Ok(()) => {}
+                    Err(error) if error.kind() == io::ErrorKind::BrokenPipe => break,
+                    Err(error) => return Err(error).context("could not write replay output"),
+                }
             }
             Ok(())
         }
