@@ -10,12 +10,12 @@ Set TypingSpeed 45ms
 Set CursorBlink false
 
 Hide
-Type "export PATH=$SLEEPYTOKEN_BIN:$PATH CLICOLOR_FORCE=1 PS1='$ ' && clear"
+Type "export PATH=$SLEEPYTOKEN_BIN:$PATH CLICOLOR_FORCE=1 PS1='$ ' && sleepytoken() { command sleepytoken replay docs/demo-night --seconds 20; } && clear"
 Enter
 Show
 
 Sleep 600ms
-Type "sleepytoken replay docs/demo-night --seconds 13"
+Type "sleepytoken run --until 07:30"
 Sleep 400ms
 Enter
-Sleep 16s
+Sleep 24s

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2 (2026-12-08)
+
+- README: the demo GIF now shows `sleepytoken run --until 07:30`, the command you would actually type.
+- The social preview credits Rust Anything.
+
 ## 1.0.1 (2026-12-08)
 
 - README: the logo is centered and the intro is shorter, so the package pages on npm and crates.io match GitHub.
