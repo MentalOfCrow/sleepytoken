@@ -1,0 +1,11 @@
+# Changelog
+
+## 0.1.0 (unreleased)
+
+First version.
+
+- `sleepytoken run`: mines your ideas, lets an agent pick tonight's work, grills each idea and answers itself into a SPEC.md, then builds it. Every installed agent works in parallel until its usage limit, and hands the task to the next agent when it stops.
+- Agents: Claude Code, Codex, Gemini CLI, Grok CLI, Cursor, Copilot CLI, OpenCode, Qwen Code, Droid, Amp, Goose, Crush, Aider, and any command you add in the config.
+- Usage: reads Codex's 5-hour and weekly windows from its session files, and Claude's limit and reset time from its own logs. Every agent stops on its limit message.
+- Idea sources: sessions of every agent above, markdown notes (Obsidian, Logseq, plain folders, Claude memory), Bear, Apple Notes, TODO comments in your own repos, aider history, GitHub issues, Notion, Linear and Jira.
+- `ideas`, `status`, `pin`, `report`, and `replay` for screen recordings.
