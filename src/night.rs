@@ -467,3 +467,309 @@ fn choose(tasks: &[Task], me: &str, others_ready: bool) -> Option<usize> {
             .map(|(i, _)| i)
     })
 }
+
+fn worker(i: usize, shared: &Mutex<Shared>, log: &Log, opts: &Options, night: &Path, date: &str) {
+    let lock = || shared.lock().unwrap_or_else(|e| e.into_inner());
+    let (agent, matcher) = {
+        let s = lock();
+        let a = s.agents[i].agent.clone();
+        let m = Matcher::new(&a.limit_patterns);
+        (a, m)
+    };
+    let me = agent.name.clone();
+    loop {
+        let now = Local::now();
+        if now >= opts.wake || runner::stopped() {
+            break;
+        }
+        let (blocked, retired) = {
+            let s = lock();
+            (s.agents[i].blocked_until, s.agents[i].retired)
+        };
+        if retired {
+            break;
+        }
+        if let Some(until) = blocked {
+            if until > now {
+                if until >= opts.wake {
+                    log.emit(
+                        "idle",
+                        &me,
+                        "",
+                        &format!(
+                            "resets at {}, after your wake time, so it is done for tonight",
+                            until.format("%H:%M")
+                        ),
+                    );
+                    break;
+                }
+                sleep_until(until.min(opts.wake));
+                continue;
+            }
+            lock().agents[i].blocked_until = None;
+            log.emit("back", &me, "", "window reset, back to work");
+        }
+
+        let picked = {
+            let mut s = lock();
+            let now = Local::now();
+            let others_ready = s
+                .agents
+                .iter()
+                .enumerate()
+                .any(|(j, a)| j != i && !a.retired && a.blocked_until.is_none_or(|u| u <= now));
+            match choose(&s.tasks, &me, others_ready) {
+                Some(idx) => {
+                    s.tasks[idx].status = Status::Running;
+                    Some((idx, s.tasks[idx].clone()))
+                }
+                None => None,
+            }
+        };
+        let Some((idx, task)) = picked else {
+            let refill = {
+                let mut s = lock();
+                let ok = !s.refilling
+                    && !s.no_more_ideas
+                    && s.tasks.len() < opts.max_tasks
+                    && !s.candidates.is_empty();
+                if ok {
+                    s.refilling = true;
+                }
+                ok.then(|| (s.candidates.clone(), s.tasks.clone()))
+            };
+            if let Some((candidates, taken)) = refill {
+                let want = (opts.max_tasks - taken.len()).min(2);
+                log.emit(
+                    "note",
+                    &me,
+                    "",
+                    &format!("{me} is choosing more work from your ideas"),
+                );
+                let result = pick(&agent, &candidates, want, &taken, night, opts.wake);
+                let mut s = lock();
+                s.refilling = false;
+                s.agents[i].runs += 1;
+                match result {
+                    Ok(picks) => {
+                        let mut added = 0;
+                        for p in &picks {
+                            let mut t = tasks::from_pick(p, &candidates, night, &s.tasks);
+                            if s.tasks
+                                .iter()
+                                .any(|x| x.title.eq_ignore_ascii_case(&t.title))
+                            {
+                                continue;
+                            }
+                            if tasks::prepare(&mut t, date).is_ok() {
+                                log.emit(
+                                    "picked",
+                                    "",
+                                    &t.slug,
+                                    &format!("· {} · {}", t.kind, util::cut(&t.why, 90)),
+                                );
+                                s.tasks.push(t);
+                                added += 1;
+                            }
+                        }
+                        if added == 0 {
+                            s.no_more_ideas = true;
+                        }
+                    }
+                    Err(Outcome::Limit(reset)) => {
+                        let until = reset.filter(|r| *r > Local::now()).unwrap_or_else(|| {
+                            Local::now() + chrono::Duration::minutes(opts.retry_minutes as i64)
+                        });
+                        s.agents[i].limits += 1;
+                        s.agents[i].blocked_until = Some(until);
+                        log.emit(
+                            "limit",
+                            &me,
+                            "",
+                            &format!("back at {}", until.format("%H:%M")),
+                        );
+                    }
+                    Err(_) => s.no_more_ideas = true,
+                }
+                continue;
+            }
+            let busy = {
+                let s = lock();
+                s.refilling || s.tasks.iter().any(|t| t.status == Status::Running)
+            };
+            if busy {
+                sleep_until((Local::now() + chrono::Duration::seconds(5)).min(opts.wake));
+                continue;
+            }
+            log.emit("idle", &me, "", "nothing left to work on");
+            break;
+        };
+
+        if let Some(prev) = task.last_agent.as_deref()
+            && prev != me
+        {
+            log.emit("handoff", &me, &task.slug, "");
+        }
+        let grilling = matches!(task.phase(), Phase::Grill);
+        let (prompt, label) = match task.phase() {
+            Phase::Grill => (prompts::grill(&task.kind), "grilling"),
+            Phase::Build { continuing } => (prompts::build(&task.kind, continuing), "building"),
+        };
+        log.emit("phase", &me, &task.slug, label);
+        let run_no = task.runs + 1;
+        let log_path = task
+            .dir
+            .join(".sleepytoken")
+            .join(format!("{run_no:02}-{me}-{label}.log"));
+        let started = Local::now();
+        let deadline =
+            (started + chrono::Duration::minutes(opts.run_minutes as i64)).min(opts.wake);
+        let live_usage = agent.usage == crate::agents::UsageKind::Codex;
+        let mut last_save = std::time::Instant::now();
+        let mut last_check = std::time::Instant::now();
+        let mut low_saved = false;
+        let mut tick = || {
+            let mut why = None;
+            if live_usage && !low_saved && last_check.elapsed() >= Duration::from_secs(60) {
+                last_check = std::time::Instant::now();
+                if let Some(left) = usage::read(&agent).left_percent
+                    && left <= opts.save_at
+                {
+                    low_saved = true;
+                    why = Some(format!("{left:.0}% left"));
+                }
+            }
+            if why.is_none() && last_save.elapsed() >= Duration::from_secs(15 * 60) {
+                why = Some("checkpoint".to_string());
+            }
+            if let Some(why) = why {
+                last_save = std::time::Instant::now();
+                let msg = format!("sleepytoken: {me} saved mid-run ({why})");
+                let stat = tasks::checkpoint(&task.dir, &msg);
+                log.emit(
+                    "saved",
+                    &me,
+                    &task.slug,
+                    &format!("{why} · {}", stat.as_deref().unwrap_or("nothing new")),
+                );
+                refresh_report(shared, night);
+            }
+        };
+        let outcome = runner::invoke(
+            &agent, &matcher, &prompt, &task.dir, &log_path, deadline, &mut tick,
+        );
+
+        let mut s = lock();
+        let st = &mut s.agents[i];
+        st.runs += 1;
+        st.minutes += (Local::now() - started).num_minutes();
+        let mut retire = false;
+        match &outcome {
+            Outcome::Limit(reset) => {
+                st.limits += 1;
+                st.failures_in_row = 0;
+                let until = reset.filter(|r| *r > Local::now()).unwrap_or_else(|| {
+                    Local::now() + chrono::Duration::minutes(opts.retry_minutes as i64)
+                });
+                st.blocked_until = Some(until);
+                log.emit(
+                    "limit",
+                    &me,
+                    &task.slug,
+                    &format!(
+                        "back at {} · {} goes back in the queue",
+                        until.format("%H:%M"),
+                        task.slug
+                    ),
+                );
+            }
+            Outcome::Ok => st.failures_in_row = 0,
+            Outcome::Failed(_) | Outcome::Timeout => {
+                st.failures_in_row += 1;
+                retire = st.failures_in_row >= 3;
+                st.retired = retire;
+            }
+        }
+        let t = &mut s.tasks[idx];
+        t.runs += 1;
+        t.last_agent = Some(me.clone());
+        if !t.agents.contains(&me) {
+            t.agents.push(me.clone());
+        }
+        t.status = Status::Pending;
+        if matches!(outcome, Outcome::Limit(_)) {
+            if !t.limited_by.contains(&me) {
+                t.limited_by.push(me.clone());
+            }
+        } else {
+            t.limited_by.clear();
+        }
+        match &outcome {
+            Outcome::Ok if grilling => {
+                if t.dir.join("SPEC.md").is_file() {
+                    log.emit("made", &me, &t.slug, "SPEC.md");
+                } else {
+                    t.failures += 1;
+                    log.emit("fail", &me, &t.slug, "finished without writing SPEC.md");
+                }
+            }
+            Outcome::Ok if t.finished() => {
+                t.status = Status::Done;
+                log.emit("done", &me, &t.slug, "");
+            }
+            Outcome::Ok => log.emit("made", &me, &t.slug, "progress saved"),
+            Outcome::Failed(msg) => {
+                t.failures += 1;
+                log.emit("fail", &me, &t.slug, msg);
+            }
+            Outcome::Timeout if Local::now() >= opts.wake || runner::stopped() => {}
+            Outcome::Timeout => {
+                t.failures += 1;
+                log.emit(
+                    "fail",
+                    &me,
+                    &t.slug,
+                    &format!("still running after {} min, stopped it", opts.run_minutes),
+                );
+            }
+            Outcome::Limit(_) => {}
+        }
+        if t.status != Status::Done && (t.failures >= 3 || t.runs >= 12) {
+            t.status = Status::Failed;
+            t.note.push_str("\n(gave up after repeated failures)");
+        }
+        if retire {
+            log.emit("retire", &me, "", "stopped after 3 failures in a row");
+        }
+        drop(s);
+        let stop_reason = match &outcome {
+            Outcome::Ok => None,
+            Outcome::Limit(_) => Some("it hit its usage limit"),
+            Outcome::Timeout if Local::now() >= opts.wake => {
+                Some("the night ended at your wake time")
+            }
+            Outcome::Timeout if runner::stopped() => Some("you stopped the night"),
+            Outcome::Timeout => Some("its run took too long"),
+            Outcome::Failed(_) => Some("it exited with an error"),
+        };
+        if let Some(why) = stop_reason {
+            let tail = util::read_tail(&log_path, 4096);
+            let last = tail
+                .lines()
+                .rev()
+                .find(|l| !l.trim().is_empty())
+                .unwrap_or("");
+            tasks::note_stop(&task.dir, &me, why, &util::cut(last, 160));
+        }
+        let msg = format!(
+            "sleepytoken: {me} run {run_no} ({label}){}",
+            stop_reason
+                .map(|w| format!(", stopped: {w}"))
+                .unwrap_or_default()
+        );
+        if let Some(stat) = tasks::checkpoint(&task.dir, &msg) {
+            log.emit("saved", &me, &task.slug, &stat);
+        }
+        refresh_report(shared, night);
+    }
+}
