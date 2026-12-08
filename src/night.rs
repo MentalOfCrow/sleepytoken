@@ -773,3 +773,34 @@ fn worker(i: usize, shared: &Mutex<Shared>, log: &Log, opts: &Options, night: &P
         refresh_report(shared, night);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn task(slug: &str, status: Status, last: Option<&str>, runs: u32) -> Task {
+        let mut t = tasks::pinned(slug, "", Path::new("/tmp"), &[]);
+        t.status = status;
+        t.last_agent = last.map(str::to_string);
+        t.runs = runs;
+        t
+    }
+
+    #[test]
+    fn workers_keep_their_own_task_first() {
+        let list = vec![
+            task("a", Status::Pending, None, 0),
+            task("b", Status::Pending, Some("codex"), 2),
+            task("c", Status::Running, Some("claude"), 1),
+        ];
+        assert_eq!(choose(&list, "codex", true), Some(1));
+        assert_eq!(choose(&list, "claude", true), Some(0));
+        let mut limited = list.clone();
+        limited[1].limited_by = vec!["codex".into()];
+        assert_eq!(choose(&limited, "codex", true), Some(0));
+        assert_eq!(choose(&limited[1..], "codex", true), None);
+        assert_eq!(choose(&limited[1..], "codex", false), Some(0));
+        let none = vec![task("x", Status::Done, None, 1)];
+        assert_eq!(choose(&none, "claude", true), None);
+    }
+}
