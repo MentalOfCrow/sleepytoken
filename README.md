@@ -162,3 +162,39 @@ Each task folder is its own local git repository, with one checkpoint commit per
 `git log` shows how the night went. A fix to one of your repositories is made in a git worktree on a local branch
 (`sleepytoken/2026-12-08-<task>`) and never pushed. The report says how to keep it, continue it the
 next night (`sleepytoken pin "continue <folder>"`), or throw it away.
+
+## Commands
+
+| Command | Does |
+| --- | --- |
+| `sleepytoken run [prompt]` | the night: `--until 07:30` or `--for 6h`, `--agents claude,codex`, `--max-tasks 6`, `--dry-run` |
+| `sleepytoken ideas` | the ranked ideas (`--json`, `--limit`) |
+| `sleepytoken status` | every known agent, whether it is installed, and its budget |
+| `sleepytoken pin <text>` | queue something for the next night |
+| `sleepytoken report` | the latest morning report |
+| `sleepytoken replay` | play a night back in a few seconds (`--seconds 20`), made for screen recordings |
+
+## Config
+
+Optional, in `~/.sleepytoken/config.toml`:
+
+```toml
+wake = "07:30"        # default wake time
+max_tasks = 6         # most tasks in one night
+first_pick = 3        # tasks picked at the start; more are picked when those are done
+run_minutes = 90      # longest single agent run
+save_at_percent = 1   # save and refresh the report when an agent reports this much left
+picker = "claude"     # which agent picks the work
+
+[sources]
+skip = ["apple-notes"]          # or only = ["markdown", "claude"]
+markdown = ["~/vault"]          # note folders (replaces the defaults)
+repos = ["~/code"]              # where your repositories are
+
+[agents.gemini]
+enabled = false
+
+[agents.mine]                   # any other agent
+command = ["my-agent", "--yes", "{prompt}"]
+limit_patterns = ["out of credits"]
+```
