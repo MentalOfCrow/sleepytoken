@@ -119,3 +119,22 @@ fn sleep_until(when: DateTime<Local>) {
         std::thread::sleep(Duration::from_secs(1));
     }
 }
+
+pub fn queue_path() -> PathBuf {
+    util::state_dir().join("queue.md")
+}
+
+pub fn take_queue() -> Vec<String> {
+    let path = queue_path();
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    let items: Vec<String> = text
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("- ").map(str::trim))
+        .filter(|l| !l.is_empty())
+        .map(str::to_string)
+        .collect();
+    if !items.is_empty() {
+        let _ = std::fs::write(&path, "");
+    }
+    items
+}
