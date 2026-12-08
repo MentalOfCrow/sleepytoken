@@ -219,3 +219,32 @@ limit_patterns = ["out of credits"]
 - **Stops on its own.** Each run is cut off after `run_minutes`, an agent that fails three times in a
   row is stopped for the night, and everything ends at your wake time. Ctrl-C stops all agents and
   still writes the report.
+
+## How it works
+
+The grilling step follows Matt Pocock's [grill-me](https://github.com/mattpocock/skills) method (MIT):
+map the idea as a tree of decisions, settle them round by round, and look facts up instead of
+guessing. sleepytoken's change is that nobody is awake to answer, so the agent answers each question
+itself, citing the notes and sessions the idea came from.
+
+## Sponsors
+
+<p align="center">
+  sleepytoken is free and open source. If it helps your work, please consider sponsoring it.<br>
+  Your support keeps development going.
+</p>
+
+<p align="center">
+  <a href="https://github.com/sponsors/erkamyaman"><img src="https://img.shields.io/badge/Become_a_sponsor-%E2%9D%A4-db61a2?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Become a sponsor"></a>
+  <a href="https://buymeacoffee.com/erkamyaman"><img src="https://img.shields.io/badge/Buy_me_a_coffee-%E2%98%95-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a>
+</p>
+
+## Contributing
+
+Issues and pull requests are welcome. A new agent is a few lines in `src/agents.rs`; a new idea
+source is one function in `src/sources/`. Run `cargo fmt`, `cargo clippy --all-targets -- -D warnings`
+and `cargo test` before sending a change.
+
+## License
+
+[MIT](./LICENSE) © [Erkam Yaman](https://github.com/erkamyaman). Everything the agents make in your folders is yours.
