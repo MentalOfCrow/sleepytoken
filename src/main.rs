@@ -115,15 +115,23 @@ fn main() {
 fn wake_at(text: &str, now: DateTime<Local>) -> Result<DateTime<Local>> {
     let time = NaiveTime::parse_from_str(text.trim(), "%H:%M")
         .with_context(|| format!("wake time {text:?} is not HH:MM"))?;
-    let today = Local
-        .from_local_datetime(&now.date_naive().and_time(time))
+    let today = now.date_naive();
+    let scheduled = Local.from_local_datetime(&today.and_time(time));
+    if let Some(wake) = scheduled
         .earliest()
-        .context("that wake time does not exist today")?;
-    Ok(if today <= now {
-        today + chrono::Duration::days(1)
-    } else {
-        today
-    })
+        .filter(|wake| *wake > now)
+        .or_else(|| scheduled.latest().filter(|wake| *wake > now))
+    {
+        return Ok(wake);
+    }
+    if scheduled.earliest().is_none() && time > now.time() {
+        bail!("that wake time does not exist today");
+    }
+    let tomorrow = today.succ_opt().context("wake date is out of range")?;
+    Local
+        .from_local_datetime(&tomorrow.and_time(time))
+        .earliest()
+        .context("that wake time does not exist tomorrow")
 }
 
 fn latest_night(cfg: &config::Config, given: Option<PathBuf>) -> Result<PathBuf> {
@@ -285,6 +293,24 @@ fn real_main(cli: Cli) -> Result<()> {
                 let _ = std::io::stdout().flush();
             }
             Ok(())
+        }
+    }
+}
+
+#[cfg(test)]
+mod wake_tests {
+    use super::*;
+
+    #[test]
+    fn next_day_keeps_the_requested_local_clock_time() {
+        for (month, day) in [(3, 7), (10, 31)] {
+            let now = Local
+                .with_ymd_and_hms(2026, month, day, 23, 30, 0)
+                .single()
+                .unwrap();
+            let wake = wake_at("07:30", now).unwrap();
+            assert_eq!(wake.date_naive(), now.date_naive().succ_opt().unwrap());
+            assert_eq!(wake.time(), NaiveTime::from_hms_opt(7, 30, 0).unwrap());
         }
     }
 }
