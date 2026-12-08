@@ -218,3 +218,44 @@ pub fn linear() -> Option<Vec<Item>> {
             .collect(),
     )
 }
+
+pub fn jira() -> Option<Vec<Item>> {
+    let base = std::env::var("JIRA_URL").ok()?;
+    let email = std::env::var("JIRA_EMAIL").ok()?;
+    let token = std::env::var("JIRA_API_TOKEN").ok()?;
+    let auth = base64(format!("{email}:{token}").as_bytes());
+    let url = format!(
+        "{}/rest/api/3/search/jql?jql=assignee%3DcurrentUser()%20AND%20statusCategory!%3DDone%20ORDER%20BY%20updated%20DESC&fields=summary,updated&maxResults=50",
+        base.trim_end_matches('/')
+    );
+    let value = curl_json(
+        &url,
+        &[
+            format!("Authorization: Basic {auth}"),
+            "Accept: application/json".into(),
+        ],
+        None,
+    )?;
+    let issues = value.get("issues")?.as_array()?;
+    Some(
+        issues
+            .iter()
+            .map(|i| {
+                let key = i.get("key").and_then(Value::as_str).unwrap_or("issue");
+                Item {
+                    source: "Jira issue".into(),
+                    location: format!("{}/browse/{key}", base.trim_end_matches('/')),
+                    text: i
+                        .pointer("/fields/summary")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_string(),
+                    when: Local::now(),
+                    repo: None,
+                    weight: 2.0,
+                    ended_with: None,
+                }
+            })
+            .collect(),
+    )
+}
