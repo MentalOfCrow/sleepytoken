@@ -83,3 +83,17 @@ After each milestone, update NOTES.md with what is done, what is next and any op
 {RULES}"
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prompts_carry_the_rules() {
+        assert!(grill("build").contains("never guess"));
+        assert!(grill("build").contains("Never git push"));
+        assert!(build("fix", true).starts_with("Another agent"));
+        assert!(build("research", false).contains("REPORT.md"));
+        assert!(pick(&[], 3, &["a".into()]).contains("already picked"));
+    }
+}
