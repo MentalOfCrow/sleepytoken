@@ -334,3 +334,19 @@ pub fn checkpoint(dir: &Path, message: &str) -> Option<String> {
         .filter(|o| o.ok)
         .map(|_| stat)
 }
+
+pub fn note_stop(dir: &Path, agent: &str, why: &str, last_words: &str) {
+    let mut text = std::fs::read_to_string(dir.join("NOTES.md")).unwrap_or_default();
+    if !text.is_empty() && !text.ends_with('\n') {
+        text.push('\n');
+    }
+    text.push_str(&format!(
+        "\n## Saved by sleepytoken at {}\n\n{agent} stopped: {why}. Everything it wrote so far is saved in this folder{}. The next agent continues from here: check what exists, then carry on with SPEC.md.\n",
+        chrono::Local::now().format("%H:%M"),
+        if dir.join(".git").exists() { " and committed" } else { "" },
+    ));
+    if !last_words.is_empty() {
+        text.push_str(&format!("\nIts last output: \"{last_words}\"\n"));
+    }
+    let _ = std::fs::write(dir.join("NOTES.md"), text);
+}
