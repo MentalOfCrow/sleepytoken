@@ -107,3 +107,40 @@ pub fn markdown(cfg: &Config, repos: &[PathBuf]) -> (Vec<Item>, usize) {
     }
     (items, files.len())
 }
+
+pub fn bear() -> Option<(Vec<Item>, usize)> {
+    let db = util::home().join(
+        "Library/Group Containers/9K33E3U3T4.net.shinyfrog.bear/Application Data/database.sqlite",
+    );
+    if !db.is_file() || util::which("sqlite3").is_none() {
+        return None;
+    }
+    let out = util::run_capture(
+        Command::new("sqlite3").args([
+            "-readonly",
+            "-json",
+            &db.to_string_lossy(),
+            "select ZTITLE as t, ZTEXT as b, ZMODIFICATIONDATE as m from ZSFNOTE where ZTRASHED = 0 and ZARCHIVED = 0 order by ZMODIFICATIONDATE desc limit 300",
+        ]),
+        Duration::from_secs(20),
+    )?;
+    let rows: Vec<Value> = serde_json::from_str(&out.stdout).ok()?;
+    let mut items = Vec::new();
+    for row in &rows {
+        let title = row.get("t").and_then(Value::as_str).unwrap_or("untitled");
+        let body = row.get("b").and_then(Value::as_str).unwrap_or("");
+        let when = row
+            .get("m")
+            .and_then(Value::as_f64)
+            .and_then(|s| Local.timestamp_opt(s as i64 + 978_307_200, 0).single())
+            .unwrap_or_else(Local::now);
+        items.extend(lines_with_ideas(
+            body,
+            "Bear",
+            &format!("Bear: {title}"),
+            when,
+            None,
+        ));
+    }
+    Some((items, rows.len()))
+}
