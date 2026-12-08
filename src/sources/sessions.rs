@@ -271,3 +271,39 @@ pub fn clean_text(text: &str) -> String {
     }
     trimmed.chars().take(3000).collect()
 }
+
+pub fn strip_tagged_blocks(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find('<') {
+        out.push_str(&rest[..start]);
+        let after = &rest[start + 1..];
+        let name: String = after
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+            .collect();
+        let tail = &after[name.len()..];
+        if !name.is_empty() && tail.starts_with("/>") {
+            rest = &tail[2..];
+            continue;
+        }
+        let opens = !name.is_empty() && tail.starts_with(['>', ' ', '\n']);
+        if !opens {
+            out.push('<');
+            rest = after;
+            continue;
+        }
+        let close = format!("</{name}>");
+        match after.find(&close) {
+            Some(end) => rest = &after[end + close.len()..],
+            None => match after.find('>') {
+                Some(end) => rest = &after[end + 1..],
+                None => {
+                    rest = "";
+                }
+            },
+        }
+    }
+    out.push_str(rest);
+    out
+}
