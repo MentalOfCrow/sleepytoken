@@ -1,7 +1,6 @@
 class Sleepytoken < Formula
   desc "Spend leftover AI coding agent tokens overnight on ideas from your notes"
   homepage "https://github.com/erkamyaman/sleepytoken"
-  version "1.0.4"
   license "MIT"
 
   on_macos do

@@ -44,7 +44,6 @@ for (const [key, filename] of Object.entries(targets)) {
 const formula = `class Sleepytoken < Formula
   desc "Spend leftover AI coding agent tokens overnight on ideas from your notes"
   homepage "https://github.com/erkamyaman/sleepytoken"
-  version "${cleanVersion}"
   license "MIT"
 
   on_macos do
