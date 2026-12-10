@@ -65,7 +65,9 @@ fn refresh_report(shared: &Mutex<Shared>, night: &Path) {
     }
 }
 
-const PREFERENCE: &[&str] = &["claude", "codex", "gemini", "cursor", "copilot", "grok"];
+const PREFERENCE: &[&str] = &[
+    "claude", "codex", "agy", "gemini", "cursor", "copilot", "grok",
+];
 
 pub use crate::usage::usage_line;
 
@@ -698,12 +700,15 @@ fn worker(i: usize, shared: &Mutex<Shared>, log: &Log, opts: &Options, night: &P
         let started = Local::now();
         let deadline =
             (started + chrono::Duration::minutes(opts.run_minutes as i64)).min(opts.wake);
-        let live_usage = agent.usage == crate::agents::UsageKind::Codex;
+        let live_usage = matches!(
+            agent.usage,
+            crate::agents::UsageKind::Codex | crate::agents::UsageKind::Agy
+        );
         let mut last_save = std::time::Instant::now();
         let mut last_check = std::time::Instant::now();
         let mut low_saved = false;
         let mut tick = || -> TickAction {
-            let mut why = None;
+            let mut low_reason = None;
             let mut stop_for_reserve = false;
             if live_usage && last_check.elapsed() >= Duration::from_secs(60) {
                 last_check = std::time::Instant::now();
@@ -711,28 +716,37 @@ fn worker(i: usize, shared: &Mutex<Shared>, log: &Log, opts: &Options, night: &P
                 if let Some((left, reserve)) = reserve_hit(&agent, &current) {
                     low_saved = true;
                     stop_for_reserve = true;
-                    why = Some(format!("{left:.0}% left, reserve {reserve:.0}%"));
+                    low_reason = Some(format!("{left:.0}% left, reserve {reserve:.0}%"));
                 } else if !low_saved
-                    && let Some(left) = current.left_percent
+                    && let Some(left) = current.min_left_percent()
                     && left <= opts.save_at
                 {
-                    low_saved = true;
-                    why = Some(format!("{left:.0}% left"));
+                    low_reason = Some(format!("{left:.0}% left"));
                 }
             }
-            if why.is_none() && last_save.elapsed() >= Duration::from_secs(15 * 60) {
-                why = Some("checkpoint".to_string());
-            }
+            let is_low = low_reason.is_some();
+            let why = low_reason.or_else(|| {
+                (last_save.elapsed() >= Duration::from_secs(15 * 60))
+                    .then(|| "checkpoint".to_string())
+            });
             if let Some(why) = why {
-                last_save = std::time::Instant::now();
                 let msg = format!("sleepytoken: {me} saved mid-run ({why})");
-                let stat = tasks::checkpoint(&task.dir, &msg);
-                log.emit(
-                    "saved",
-                    me,
-                    &task.slug,
-                    &format!("{why} · {}", stat.as_deref().unwrap_or("nothing new")),
-                );
+                let detail = match tasks::checkpoint(&task.dir, &msg) {
+                    tasks::Checkpoint::Saved(stat) => format!("{why} · {stat}"),
+                    tasks::Checkpoint::NothingNew => format!("{why} · nothing new"),
+                    tasks::Checkpoint::Failed => {
+                        return if stop_for_reserve {
+                            TickAction::Stop
+                        } else {
+                            TickAction::Continue
+                        };
+                    }
+                };
+                last_save = std::time::Instant::now();
+                if is_low {
+                    low_saved = true;
+                }
+                log.emit("saved", me, &task.slug, &detail);
                 refresh_report(shared, night);
             }
             if stop_for_reserve {
@@ -871,7 +885,7 @@ fn worker(i: usize, shared: &Mutex<Shared>, log: &Log, opts: &Options, night: &P
                 .map(|w| format!(", stopped: {w}"))
                 .unwrap_or_default()
         );
-        if let Some(stat) = tasks::checkpoint(&task.dir, &msg) {
+        if let tasks::Checkpoint::Saved(stat) = tasks::checkpoint(&task.dir, &msg) {
             log.emit("saved", me, &task.slug, &stat);
         }
         refresh_report(shared, night);

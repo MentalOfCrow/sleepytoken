@@ -1,4 +1,6 @@
 use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
 
 use chrono::{DateTime, Local, TimeZone};
 use serde_json::Value;
@@ -17,10 +19,20 @@ pub struct Usage {
     pub note: Option<String>,
 }
 
+impl Usage {
+    pub fn min_left_percent(&self) -> Option<f64> {
+        match (self.left_percent, self.weekly_left_percent) {
+            (Some(p), Some(w)) => Some(p.min(w)),
+            (p, w) => p.or(w),
+        }
+    }
+}
+
 pub fn read(agent: &Agent) -> Usage {
     match agent.usage {
         UsageKind::Codex => codex(agent),
         UsageKind::Claude => claude(agent),
+        UsageKind::Agy => agy(agent),
         UsageKind::None => Usage::default(),
     }
 }
@@ -197,6 +209,167 @@ fn message_text(value: &Value) -> String {
     }
 }
 
+fn agy(agent: &Agent) -> Usage {
+    let Some(bin) = agent
+        .path
+        .as_deref()
+        .or_else(|| agent.command.first().map(Path::new))
+    else {
+        return Usage::default();
+    };
+    let mut cmd = Command::new(bin);
+    cmd.args(["usage", "--json"]);
+    let Some(out) = util::run_capture(&mut cmd, Duration::from_secs(10)) else {
+        return Usage::default();
+    };
+    if !out.ok {
+        return Usage::default();
+    }
+    agy_json(&out.stdout, model_arg(&agent.command), Local::now()).unwrap_or_default()
+}
+
+fn model_arg(command: &[String]) -> Option<&str> {
+    let mut iter = command.iter();
+    while let Some(arg) = iter.next() {
+        if arg == "--model" {
+            return iter.next().map(String::as_str);
+        }
+        if let Some(val) = arg.strip_prefix("--model=") {
+            return Some(val);
+        }
+    }
+    None
+}
+
+fn select_agy_group<'a>(
+    groups: &'a [Value],
+    model: Option<&str>,
+    now: DateTime<Local>,
+) -> Option<&'a Value> {
+    if let Some(m) = model {
+        let needle = m.to_ascii_lowercase();
+        let by_text = groups.iter().find(|g| {
+            let desc = g
+                .get("description")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            let name = g
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            desc.contains(&needle) || name.contains(&needle)
+        });
+        if by_text.is_some() {
+            return by_text;
+        }
+        let family = if needle.contains("claude") || needle.contains("gpt") {
+            Some(("claude", "gpt"))
+        } else if needle.contains("gemini") {
+            Some(("gemini", "gemini"))
+        } else {
+            None
+        };
+        if let Some((a, b)) = family
+            && let Some(g) = groups.iter().find(|g| {
+                let name = g
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                name.contains(a) || name.contains(b)
+            })
+        {
+            return Some(g);
+        }
+    }
+
+    let mut best: Option<&Value> = None;
+    let mut best_min = f64::INFINITY;
+    for g in groups {
+        let min_left = g
+            .get("buckets")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|b| parse_agy_bucket(b, now).map(|(left, _, _)| left))
+            .fold(f64::INFINITY, f64::min);
+        if best.is_none() || min_left < best_min {
+            best = Some(g);
+            best_min = min_left;
+        }
+    }
+    best.or_else(|| groups.first())
+}
+
+fn parse_agy_bucket(
+    bucket: &Value,
+    now: DateTime<Local>,
+) -> Option<(f64, Option<DateTime<Local>>, bool)> {
+    let frac = bucket.get("remaining_fraction")?.as_f64()?;
+    let left = frac.clamp(0.0, 1.0) * 100.0;
+    let reset = bucket
+        .get("reset_time")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
+        .map(|dt| dt.with_timezone(&Local));
+    let expired = reset.is_some_and(|r| r <= now);
+    Some((if expired { 100.0 } else { left }, reset, expired))
+}
+
+pub fn agy_json(text: &str, model: Option<&str>, now: DateTime<Local>) -> Option<Usage> {
+    let value: Value = serde_json::from_str(text).ok()?;
+    if let Some(status) = value.get("status").and_then(Value::as_str)
+        && status != "SUCCESS"
+    {
+        return None;
+    }
+    let groups = value.pointer("/command/data/groups")?.as_array()?;
+    if groups.is_empty() {
+        return None;
+    }
+    let group = select_agy_group(groups, model, now)?;
+    let buckets = group.get("buckets")?.as_array()?;
+
+    let mut usage = Usage::default();
+    let primary = buckets
+        .iter()
+        .find(|b| b.get("window").and_then(Value::as_str) == Some("5h"))
+        .or_else(|| {
+            buckets
+                .iter()
+                .find(|b| b.get("window").and_then(Value::as_str) != Some("weekly"))
+        });
+    if let Some(b) = primary
+        && let Some((left, reset, expired)) = parse_agy_bucket(b, now)
+    {
+        usage.left_percent = Some(left);
+        usage.resets_at = reset.filter(|r| *r > now);
+        if !expired && left <= 0.0 {
+            usage.blocked_until = reset;
+        }
+    }
+
+    if let Some(b) = buckets
+        .iter()
+        .find(|b| b.get("window").and_then(Value::as_str) == Some("weekly"))
+        && let Some((left, reset, expired)) = parse_agy_bucket(b, now)
+    {
+        usage.weekly_left_percent = Some(left);
+        if !expired && left <= 0.0 {
+            usage.blocked_until = reset.max(usage.blocked_until);
+        }
+    }
+
+    usage.note = Some(match group.get("name").and_then(Value::as_str) {
+        Some(name) if !name.is_empty() => format!("from agy usage ({name})"),
+        _ => "from agy usage".into(),
+    });
+    (usage.left_percent.is_some() || usage.weekly_left_percent.is_some()).then_some(usage)
+}
+
 pub fn usage_line(agent: &crate::agents::Agent, usage: &Usage) -> String {
     let now = Local::now();
     if let Some(until) = usage.blocked_until.filter(|u| *u > now) {
@@ -267,6 +440,142 @@ mod tests {
     }
 
     #[test]
+    fn reads_agy_usage_json() {
+        let now = Local::now();
+        let reset_5h = (now + chrono::Duration::hours(4)).to_rfc3339();
+        let reset_week = (now + chrono::Duration::days(6)).to_rfc3339();
+        let payload = serde_json::json!({
+            "status": "SUCCESS",
+            "command": {
+                "name": "usage",
+                "data": {
+                    "groups": [
+                        {
+                            "name": "Gemini Models",
+                            "description": "Models within this group: Gemini 4 Neon, Gemini 4 Carbon",
+                            "buckets": [
+                                {
+                                    "id": "gemini-weekly",
+                                    "window": "weekly",
+                                    "remaining_fraction": 0.97,
+                                    "reset_time": reset_week
+                                },
+                                {
+                                    "id": "gemini-5h",
+                                    "window": "5h",
+                                    "remaining_fraction": 0.94,
+                                    "reset_time": reset_5h
+                                }
+                            ]
+                        },
+                        {
+                            "name": "Claude and GPT models",
+                            "description": "Models within this group: Claude Opus 5.5, Claude Sonnet 5.5",
+                            "buckets": [
+                                {
+                                    "id": "3p-weekly",
+                                    "window": "weekly",
+                                    "remaining_fraction": 1.0
+                                },
+                                {
+                                    "id": "3p-5h",
+                                    "window": "5h",
+                                    "remaining_fraction": 1.0
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+        });
+        let usage = agy_json(&payload.to_string(), None, now).unwrap();
+        assert!((usage.left_percent.unwrap() - 94.0).abs() < 0.01);
+        assert!((usage.weekly_left_percent.unwrap() - 97.0).abs() < 0.01);
+        assert!(usage.resets_at.is_some());
+        assert!(usage.blocked_until.is_none());
+    }
+
+    #[test]
+    fn agy_full_window_blocks_until_reset() {
+        let now = Local::now();
+        let future = (now + chrono::Duration::minutes(30)).to_rfc3339();
+        let past = (now - chrono::Duration::minutes(10)).to_rfc3339();
+        let blocked_payload = serde_json::json!({
+            "status": "SUCCESS",
+            "command": {
+                "data": {
+                    "groups": [{
+                        "name": "Gemini Models",
+                        "buckets": [
+                            {"window": "5h", "remaining_fraction": 0.0, "reset_time": future},
+                            {"window": "weekly", "remaining_fraction": 0.5, "reset_time": future}
+                        ]
+                    }]
+                }
+            }
+        });
+        let usage = agy_json(&blocked_payload.to_string(), None, now).unwrap();
+        assert_eq!(usage.left_percent, Some(0.0));
+        assert!(usage.blocked_until.is_some());
+
+        let expired_payload = serde_json::json!({
+            "status": "SUCCESS",
+            "command": {
+                "data": {
+                    "groups": [{
+                        "name": "Gemini Models",
+                        "buckets": [
+                            {"window": "5h", "remaining_fraction": 0.0, "reset_time": past}
+                        ]
+                    }]
+                }
+            }
+        });
+        let usage = agy_json(&expired_payload.to_string(), None, now).unwrap();
+        assert_eq!(usage.left_percent, Some(100.0));
+        assert!(usage.blocked_until.is_none());
+    }
+
+    #[test]
+    fn agy_selects_group_by_model_flag() {
+        let now = Local::now();
+        let payload = serde_json::json!({
+            "status": "SUCCESS",
+            "command": {
+                "data": {
+                    "groups": [
+                        {
+                            "name": "Gemini Models",
+                            "description": "Models within this group: Gemini 4 Neon",
+                            "buckets": [{"window": "5h", "remaining_fraction": 0.40}]
+                        },
+                        {
+                            "name": "Claude and GPT models",
+                            "description": "Models within this group: Claude Opus 5.5, Claude Sonnet 5.5",
+                            "buckets": [{"window": "5h", "remaining_fraction": 0.85}]
+                        }
+                    ]
+                }
+            }
+        });
+        let cmd = vec![
+            "agy".into(),
+            "--model".into(),
+            "claude-opus-5.5".into(),
+            "-p".into(),
+            "{prompt}".into(),
+        ];
+        let model = model_arg(&cmd);
+        assert_eq!(model, Some("claude-opus-5.5"));
+        let usage = agy_json(&payload.to_string(), model, now).unwrap();
+        assert!((usage.left_percent.unwrap() - 85.0).abs() < 0.01);
+        assert_eq!(
+            usage.note.as_deref(),
+            Some("from agy usage (Claude and GPT models)")
+        );
+    }
+
+    #[test]
     fn codex_reads_rate_limits_from_tail_without_loading_whole_file() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("large-rollout.jsonl");
@@ -329,6 +638,54 @@ mod tests {
             reset,
             Local.with_ymd_and_hms(2026, 12, 9, 17, 0, 0).unwrap()
         );
+    }
+
+    #[test]
+    fn agy_ignores_expired_zero_group_when_picking_most_constrained() {
+        let now = Local::now();
+        let past = (now - chrono::Duration::minutes(10)).to_rfc3339();
+        let future = (now + chrono::Duration::minutes(30)).to_rfc3339();
+        let payload = serde_json::json!({
+            "status": "SUCCESS",
+            "command": {
+                "data": {
+                    "groups": [
+                        {
+                            "name": "Gemini Models",
+                            "buckets": [
+                                {"window": "5h", "remaining_fraction": 0.0, "reset_time": past}
+                            ]
+                        },
+                        {
+                            "name": "Claude and GPT models",
+                            "buckets": [
+                                {"window": "5h", "remaining_fraction": 0.01, "reset_time": future}
+                            ]
+                        }
+                    ]
+                }
+            }
+        });
+        let usage = agy_json(&payload.to_string(), None, now).unwrap();
+        assert!((usage.left_percent.unwrap() - 1.0).abs() < 0.01);
+        assert_eq!(
+            usage.note.as_deref(),
+            Some("from agy usage (Claude and GPT models)")
+        );
+    }
+
+    #[test]
+    fn min_left_percent_checks_both_windows() {
+        let u = |p, w| Usage {
+            left_percent: p,
+            weekly_left_percent: w,
+            ..Usage::default()
+        };
+        assert_eq!(u(Some(80.0), Some(0.5)).min_left_percent(), Some(0.5));
+        assert_eq!(u(Some(12.0), Some(50.0)).min_left_percent(), Some(12.0));
+        assert_eq!(u(None, Some(0.8)).min_left_percent(), Some(0.8));
+        assert_eq!(u(Some(5.0), None).min_left_percent(), Some(5.0));
+        assert_eq!(u(None, None).min_left_percent(), None);
     }
 
     #[test]
