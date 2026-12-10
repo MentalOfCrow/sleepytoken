@@ -40,6 +40,7 @@ pub struct AgentOverride {
     pub command: Option<Vec<String>>,
     pub limit_patterns: Option<Vec<String>>,
     pub sessions: Option<Vec<String>>,
+    pub reserve_percent: Option<f64>,
 }
 
 impl Config {
@@ -97,6 +98,7 @@ enabled = false
 [agents.mine]
 command = ["my-agent", "--prompt", "{prompt}"]
 limit_patterns = ["out of juice"]
+reserve_percent = 20
 "#,
         )
         .unwrap();
@@ -109,5 +111,6 @@ limit_patterns = ["out of juice"]
         assert!(!cfg.source_on("claude"));
         assert_eq!(cfg.agents["claude"].enabled, Some(false));
         assert_eq!(cfg.agents["mine"].command.as_ref().unwrap()[0], "my-agent");
+        assert_eq!(cfg.agents["mine"].reserve_percent, Some(20.0));
     }
 }
