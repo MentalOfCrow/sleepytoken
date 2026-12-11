@@ -77,6 +77,9 @@ until Wed 07:30 · results in ~/sleepytoken/2026-12-08
 ☀ good morning 2 done, 1 in progress, 14 runs, 3 limits hit · ~/sleepytoken/2026-12-08/REPORT.md
 ```
 
+> [!IMPORTANT]
+> **No crypto token.** This project has no coin or token, and never will. Any token using its name or mine (for example on pump.fun) is not mine: I did not create it, I don't endorse it, and I take no money from it. Don't buy it.
+
 ## Quick start
 
 ```sh
