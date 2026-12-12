@@ -96,7 +96,13 @@ impl Schedule {
         reserve_override: Option<f64>,
     ) -> String {
         let anchor = self.start_at.unwrap_or(now);
-        let span = format_span((self.wake - anchor).max(Duration::zero()));
+        // `now` is taken a few milliseconds after the wake time was set from
+        // `--for`, so round to the nearest minute: `--for 6h` reads `6h 0m`,
+        // not `5h 59m` (#145).
+        let span = (self.wake - anchor).max(Duration::zero());
+        let span = format_span(Duration::minutes(
+            (span.num_milliseconds() + 30_000) / 60_000,
+        ));
         let mut s = format!(
             "{} → {} ({span}) · {}m/run · max {max_tasks} tasks",
             anchor.format("%H:%M"),
@@ -213,5 +219,17 @@ mod tests {
         assert!(line.contains("23:00 → 08:00 (9h 0m)"), "{line}");
         assert!(line.contains("60m/run"), "{line}");
         assert!(line.contains("reserve 20%"), "{line}");
+    }
+
+    #[test]
+    fn summary_line_rounds_the_span_to_the_nearest_minute() {
+        let now = Local.with_ymd_and_hms(2026, 12, 8, 19, 51, 0).unwrap();
+        let later = now + Duration::milliseconds(5);
+        let sched = Schedule::resolve(None, Some("6h"), None, 90, 45, now).unwrap();
+        let line = sched.summary_line(later, 6, None);
+        assert!(line.contains("19:51 → 01:51 (6h 0m)"), "{line}");
+        let sched = Schedule::resolve(None, Some("90m"), None, 90, 45, now).unwrap();
+        let line = sched.summary_line(later, 6, None);
+        assert!(line.contains("(1h 30m)"), "{line}");
     }
 }

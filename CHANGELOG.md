@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `run --for 6h` shows the night as `(6h 0m)` instead of `(5h 59m)`: the span on the night's first line is rounded to the nearest minute, as the start is taken a few milliseconds after the wake time is set (#145).
 - README: the config example has `out` (where the night folders go), `days` (how far back sources are read), `retry_minutes` (the wait after a limit message with no reset time) and `notify_url` (where the morning summary is sent, `https://` or `http://` only) (#136).
 - `sleepytoken config` fails on `run_minutes = 0` with the same error as `sleepytoken run` (`run_minutes in config must be at least 1`). Before, it showed `0m/run` as if the file were fine, and the night failed at bedtime (#133).
 - `sleepytoken report` and `replay` with a folder that does not exist, like a mistyped night, say `no night folder at <path>`. Before, they said the night may still be running, or had no events (#132).
