@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `sleepytoken init` leaves `sources.markdown` commented out and says which note folders it found. Writing them replaced the default folders, so Obsidian, Logseq and Claude's memory files were no longer read (#69).
 - `sleepytoken init` writes `reserve_percent` only for agents that report how much is left (Codex and Antigravity CLI). It no longer writes one for Claude, where it did nothing (#68).
 - Errors are printed to stderr, so `sleepytoken ideas --json > file` no longer writes an error into the file, and `2>/dev/null` hides them (#71).
 - An empty `NO_COLOR=` no longer turns colors off; only a non-empty value does, as https://no-color.org says (#72).
