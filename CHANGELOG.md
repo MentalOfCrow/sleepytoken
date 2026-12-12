@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `sleepytoken pin " "` fails with `nothing to pin` instead of queueing an empty task, and `status` no longer counts a blank `- ` line as pinned for tonight (#131).
 - Markdown notes: `+ TODO: ...` and numbered lines like `1. Idea: ...` or `1) Idea: ...` are listed as ideas, like `- TODO: ...`. Before, only `-` and `*` lines were, unless they sat under a heading like *Ideas* (#116).
 - Markdown notes: a heading underlined with `===` or `---`, like `Ideas` over `-----`, is read like `## Ideas`, so the list under it is listed. Before, those ideas were skipped. A `---` after a blank line is still a rule (#118).
 - An agent ended by a signal is reported as `killed by signal 9` instead of `exit -1` (on Unix), and an agent that printed nothing no longer leaves a trailing `: ` after `exit 3` (#108).
