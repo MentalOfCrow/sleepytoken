@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An agent ended by a signal is reported as `killed by signal 9` instead of `exit -1` (on Unix), and an agent that printed nothing no longer leaves a trailing `: ` after `exit 3` (#108).
 - Markdown notes: a task cancelled as `- [-]`, the way Obsidian writes it, is skipped like a done `[x]` box, also with `+` and `1.` list markers. Before, under a heading like *Ideas* it was listed as an idea, box and all (#94).
 - A wait in fractional seconds, like Gemini's `Please retry in 15.002899939s.`, is now read and rounded up to whole seconds, so the agent waits 16 seconds instead of the default 45 minutes (#107).
 - `sleepytoken run --run-minutes 60` sets the longest single agent run for one night, instead of `run_minutes` in the config, and `--reserve 20` keeps 20% for the morning on agents that report how much is left. The night's first line shows the window, minutes per run and the task cap; each run's line shows the time left before wake; `status` shows how long until a limit resets and each agent's reserve (#62, #64 by @qinghuanandejiangshi).
