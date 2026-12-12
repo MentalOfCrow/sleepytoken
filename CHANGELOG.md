@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--for` accepts combined durations like `1h30m` or `1d6h`, and units in any case (`6H`, `2Min`).
 - Copilot CLI: checked its headless command against Copilot CLI 1.0.124 (it is right). Its rate-limit messages "You've hit the rate limit for this model", "You've reached your weekly rate limit" and "Rate limited. Pausing ..." now count as hitting the limit.
 - OpenCode, Qwen Code and Aider: checked their headless commands against OpenCode 1.19.6, Qwen Code 0.29.9 and Aider 0.86.2 (all right). Their limit messages "Free usage exceeded", "Insufficient credits with the API provider" and OpenAI's "exceeded your current quota" now count as hitting the limit.
 - Droid, Amp, Goose and Crush: checked their headless commands (Factory Droid, Amp, Goose, Crush docs and `--help`). Droid now runs at `--auto medium` instead of `high`: `high` also allows force pushes, `medium` blocks them. Medium still allows an ordinary `git push`, so only the prompt asks Droid not to push. Goose "credits exhausted" and Amp "used up your usage balance" now count as hitting the limit; Droid's and Crush's messages already did.
