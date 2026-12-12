@@ -29,6 +29,7 @@
 - Releases: when the version is already on npm, the release workflow compares the published binaries with the ones it built and fails if they differ. Before, it passed without checking, so npm could ship macOS binaries other than the GitHub release and Homebrew (#112).
 - README: the sources table has an Apple Reminders row (open reminders from every list, skipping ones due in the past week), and the Markdown row names all six repository note files: `TODO.md`, `IDEAS.md`, `ROADMAP.md`, `BACKLOG.md`, `NOTES.md` and `PLAN.md` (#102).
 - README: the Commands table lists `sleepytoken init` (`--yes` for no questions, `--force` to overwrite) and `sleepytoken config`, and the Config section says `init` writes a starter file and `config` checks it (#101).
+- `sleepytoken config` shows `daily_requests` as `1000 requests/day` on the agent's line. Before, an agent that set only `daily_requests`, like the Gemini example in the README, got no line at all (#117).
 
 ## 1.0.4 (2026-12-08)
 
