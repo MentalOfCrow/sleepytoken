@@ -275,6 +275,9 @@ pub fn run_init(path: &Path, yes: bool, force: bool) -> Result<()> {
 pub fn format_show(cfg: &Config, explicit: Option<&Path>) -> Result<String> {
     let wake = cfg.wake.as_deref().unwrap_or("08:00");
     validate_wake(wake)?;
+    if cfg.run_minutes == Some(0) {
+        bail!("run_minutes in config must be at least 1");
+    }
 
     let path = default_config_path(explicit);
     let state = if path.is_file() {
@@ -482,6 +485,14 @@ mod tests {
     fn format_show_validates_wake_and_surfaces_effective_fields() {
         let bad: Config = toml::from_str("wake = \"not-a-time\"\n").unwrap();
         assert!(format_show(&bad, None).is_err());
+
+        let zero: Config = toml::from_str("run_minutes = 0\n").unwrap();
+        assert_eq!(
+            format_show(&zero, None).unwrap_err().to_string(),
+            "run_minutes in config must be at least 1"
+        );
+        let one: Config = toml::from_str("run_minutes = 1\n").unwrap();
+        assert!(format_show(&one, None).is_ok());
 
         let cfg: Config = toml::from_str(
             r#"
