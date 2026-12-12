@@ -9,6 +9,7 @@
 - Gemini CLI: set `daily_requests` under `[agents.gemini]` to your account's daily request limit and `status` shows an estimate of what is left, counted from the replies in its session files over the last 24 hours. Gemini stores no quota on disk, so without the setting it still shows no usage report.
 - Windows: when a run's time is up or you press Ctrl-C, the agent and every tool it started are stopped, not just the agent. They are held in a Job Object, as process groups do on macOS and Linux.
 - Homebrew: `Formula/sleepytoken.rb` installs the macOS and Linux release binaries, and every release now ships a matching `sleepytoken.rb` made by `scripts/homebrew-formula.mjs` (#24, #36 by @qinghuanandejiangshi).
+- `run --dry-run` no longer creates or removes folders under `--out`. A real run skips existing dated folders even if they have no `events.jsonl` (#66).
 
 ## 1.0.4 (2026-12-08)
 
