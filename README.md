@@ -197,11 +197,16 @@ Optional, in `~/.sleepytoken/config.toml` (run `sleepytoken init` to create a st
 
 ```toml
 wake = "07:30"        # default wake time
+out = "~/sleepytoken" # where the night folders go
+days = 21             # how far back sessions, TODO comments and notes are read
 max_tasks = 6         # most tasks in one night
 first_pick = 3        # tasks picked at the start; more are picked when those are done
 run_minutes = 90      # longest single agent run
+retry_minutes = 45    # how long an agent waits after a limit message with no reset time
 save_at_percent = 1   # save and refresh the report when an agent reports this much left
 picker = "claude"     # which agent picks the work
+notify_url = "https://ntfy.sh/my-sleepytoken"  # also POST the morning summary here (needs https:// or http://);
+                                               # SLEEPYTOKEN_NO_NOTIFY=1 turns off the desktop notification
 
 [sources]
 skip = ["apple-notes"]          # or only = ["markdown", "claude"]
