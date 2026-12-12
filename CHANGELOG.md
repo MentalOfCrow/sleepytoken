@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `sleepytoken init` writes `reserve_percent` only for agents that report how much is left (Codex and Antigravity CLI). It no longer writes one for Claude, where it did nothing (#68).
 - Errors are printed to stderr, so `sleepytoken ideas --json > file` no longer writes an error into the file, and `2>/dev/null` hides them (#71).
 - An empty `NO_COLOR=` no longer turns colors off; only a non-empty value does, as https://no-color.org says (#72).
 - Markdown notes: a tag line like `#work` or `#project/sleepytoken` is no longer read as a heading, so the ideas under `## Ideas` that follow it are kept. A heading needs a space after its `#` marks, or nothing else on the line (#73).
