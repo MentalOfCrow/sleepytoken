@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Markdown notes saved as `.markdown`, or with the extension in capitals like `TODO.MD`, are read; before, only `.md` was (#75).
 - `--for` accepts combined durations like `1h30m` or `1d6h`, and units in any case (`6H`, `2Min`).
 - Copilot CLI: checked its headless command against Copilot CLI 1.0.124 (it is right). Its rate-limit messages "You've hit the rate limit for this model", "You've reached your weekly rate limit" and "Rate limited. Pausing ..." now count as hitting the limit.
 - Windows: Gemini CLI, Qwen Code and OpenCode sessions are read as idea sources, and Claude Code subagent transcripts are skipped. The folder filters were written with `/` and never matched a Windows path.
