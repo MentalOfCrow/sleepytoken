@@ -177,7 +177,7 @@ next night (`sleepytoken pin "continue <folder>"`), or throw it away.
 
 | Command | Does |
 | --- | --- |
-| `sleepytoken run [prompt]` | the night: `--until 07:30` or `--for 6h` (or `1h30m`), `--agents claude,codex`, `--max-tasks 6`, `--dry-run` |
+| `sleepytoken run [prompt]` | the night: `--until 07:30` or `--for 6h` (or `1h30m`), `--agents claude,codex`, `--max-tasks 6`, `--run-minutes 60` (longest single agent run, instead of `run_minutes`), `--reserve 20` (keep 20% for the morning on agents that report usage), `--dry-run` |
 | `sleepytoken ideas` | the ranked ideas (`--json`, `--limit`) |
 | `sleepytoken status` | every known agent, whether it is installed, and its budget |
 | `sleepytoken pin <text>` | queue something for the next night |
