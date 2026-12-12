@@ -188,10 +188,12 @@ next night (`sleepytoken pin "continue <folder>"`), or throw it away.
 | `sleepytoken pin <text>` | queue something for the next night |
 | `sleepytoken report` | the latest morning report |
 | `sleepytoken replay` | play a night back in a few seconds (`--seconds 20`), made for screen recordings |
+| `sleepytoken init` | create a starter `~/.sleepytoken/config.toml` tailored to installed agents (`--yes` for no questions, `--force` to overwrite) |
+| `sleepytoken config` | validate and print the active configuration |
 
 ## Config
 
-Optional, in `~/.sleepytoken/config.toml`:
+Optional, in `~/.sleepytoken/config.toml` (run `sleepytoken init` to create a starter file, and `sleepytoken config` to check and print the active configuration):
 
 ```toml
 wake = "07:30"        # default wake time
