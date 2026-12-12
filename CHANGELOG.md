@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `run --for 0m` (or `0h`, `0s`) fails with the `--for takes a duration like 6h, 90m or 1h30m` error before the night starts. Before, it set the wake time to now and stopped with "the wake time has already passed", though no wake time was given. `0h30m` is still 30 minutes (#152).
 - `run --for 6h` shows the night as `(6h 0m)` instead of `(5h 59m)`: the span on the night's first line is rounded to the nearest minute, as the start is taken a few milliseconds after the wake time is set (#145).
 - `sleepytoken ideas | head` (and `ideas --json | head`) stops quietly when the reader closes the pipe, like `status` and `replay`. Before, a list longer than the pipe buffer panicked with `failed printing to stdout: Broken pipe` (#148).
 - Org notes: statistics cookies like `[1/3]`, `[50%]`, `[/]` or `[%]` are dropped from heading titles, so `* TODO Ship the checklist generator [1/3]` is listed as `TODO: Ship the checklist generator` and keeps the same text as the counter moves. Other brackets, like `[draft]` or a link, stay (#151).
