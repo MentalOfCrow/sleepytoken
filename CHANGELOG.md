@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Markdown notes: lists under headings like `## TODOs`, `## To-do` or `## To-Dos` are read as ideas, as under `## TODO`. Before, the plural and the hyphen kept the heading from matching (#129).
 - `sleepytoken pin " "` fails with `nothing to pin` instead of queueing an empty task, and `status` no longer counts a blank `- ` line as pinned for tonight (#131).
 - Markdown notes: `+ TODO: ...` and numbered lines like `1. Idea: ...` or `1) Idea: ...` are listed as ideas, like `- TODO: ...`. Before, only `-` and `*` lines were, unless they sat under a heading like *Ideas* (#116).
 - Markdown notes: a heading underlined with `===` or `---`, like `Ideas` over `-----`, is read like `## Ideas`, so the list under it is listed. Before, those ideas were skipped. A `---` after a blank line is still a rule (#118).
