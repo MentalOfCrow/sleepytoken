@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Markdown notes: task boxes written as `+ [ ]` or `1. [ ]` are read as ideas, like `- [ ]`, and their `[x]` forms are skipped as done. Before, they were glued onto the idea above (#74).
 - `sleepytoken config` says when `notify_url` will be ignored because it has no `https://` or `http://`, instead of showing it as if it worked (#77).
 - `sleepytoken init` leaves `sources.markdown` commented out and says which note folders it found. Writing them replaced the default folders, so Obsidian, Logseq and Claude's memory files were no longer read (#69).
 - `sleepytoken init` writes `reserve_percent` only for agents that report how much is left (Codex and Antigravity CLI). It no longer writes one for Claude, where it did nothing (#68).
